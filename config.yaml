@@ -6,7 +6,7 @@ server:
 # MySQL Database configuations
 database:
   user: "dbuser" # DB User name
-  pass: "8*S+0nCxS9/ngYjczCaq" # DB User password
+  # DB password 請用環境變數 MYSQL_PASSWORD 設定(見 .devcontainer/.env.example)
   dbname: "UserDB" # DB name
   host: "db" # DB Server's host 
   port: 3306 # DB Server's port

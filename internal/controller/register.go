@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"errors"
 	"net/http"
 
 	csrf "github.com/utrack/gin-csrf"
@@ -21,11 +22,19 @@ func (e Env) RegisterPOST(c *gin.Context) {
 	userID := c.PostForm("userID")
 	// 取得 Post請求內的暱稱
 	username := c.PostForm("username")
-	// 取得 被MD5加密後的Post請求內的密碼
-	password := e.GetMD5Hash(c.PostForm("password"))
+	// 取得 Post請求內的密碼並以 bcrypt 雜湊
+	passwordHash, err := HashPassword(c.PostForm("password"))
+	if err != nil {
+		msg := "無法新建此帳號"
+		if errors.Is(err, ErrPasswordTooLong) {
+			msg = "密碼不可超過 72 bytes"
+		}
+		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": msg})
+		return
+	}
 
-	// 根據帳號、密碼新增一個User
-	if ok := e.CreateUser(userID, username, password); !ok {
+	// 根據帳號、密碼雜湊新增一個User
+	if ok := e.CreateUser(userID, username, passwordHash); !ok {
 		c.AbortWithStatusJSON(http.StatusPermanentRedirect,
 			gin.H{
 				"error": "無法新建此帳號",

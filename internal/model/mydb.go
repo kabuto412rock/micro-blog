@@ -28,10 +28,12 @@ func New(config *cfg.Config) (*MyDB, error) {
 	// 連接本地的MySQL資料庫
 	db, err := gorm.Open(mysql.Open(dataSourceName), &gorm.Config{})
 	if err != nil {
-		panic("failed to connect database")
+		return nil, fmt.Errorf("failed to connect database: %w", err)
 	}
 
 	// Migrate the schema
-	db.AutoMigrate(&Article{}, &User{})
-	return &MyDB{db}, err
+	if err := db.AutoMigrate(&Article{}, &User{}); err != nil {
+		return nil, fmt.Errorf("failed to migrate database: %w", err)
+	}
+	return &MyDB{db}, nil
 }

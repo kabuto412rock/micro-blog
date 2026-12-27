@@ -12,13 +12,13 @@ type User struct {
 	// `token` varchar(255) DEFAULT NULL,
 }
 
-func (db MyDB) GetUserName(userID, password string) (username string, ok bool) {
+// GetUserByID 以帳號查詢使用者，查無此帳號時回傳 gorm.ErrRecordNotFound
+func (db MyDB) GetUserByID(userID string) (*User, error) {
 	var user User
-	result := db.Model(user).Where("user_id = ? AND password = ?", userID, password).First(&user)
-	if result.Error != nil {
-		return "", false
+	if err := db.Where("user_id = ?", userID).First(&user).Error; err != nil {
+		return nil, err
 	}
-	return user.Name, true
+	return &user, nil
 }
 
 func (db MyDB) isUserIDValid(userID string) (ok bool) {
@@ -34,7 +34,7 @@ func (db MyDB) isUserIDValid(userID string) (ok bool) {
 	return true
 
 }
-func (db MyDB) CreateUser(userID, username, encodePassword string) (ok bool) {
+func (db MyDB) CreateUser(userID, username, passwordHash string) (ok bool) {
 	if len(username) < 1 {
 		return false
 	}
@@ -44,7 +44,7 @@ func (db MyDB) CreateUser(userID, username, encodePassword string) (ok bool) {
 	user := User{
 		UserID:   userID,
 		Name:     username,
-		Password: encodePassword,
+		Password: passwordHash,
 	}
 	result := db.Create(&user)
 	if result.Error != nil || result.RowsAffected < 1 {
