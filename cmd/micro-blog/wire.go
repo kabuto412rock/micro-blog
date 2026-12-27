@@ -10,8 +10,8 @@ import (
 	"github.com/kabuto412rock/microblog/internal/controller"
 )
 
-func InitalizeServer() *internal.Server {
+func InitalizeServer() (*internal.Server, error) {
 
 	wire.Build(config.ReadConfig, controller.NewEnv, internal.NewServer)
-	return &internal.Server{}
+	return &internal.Server{}, nil
 }

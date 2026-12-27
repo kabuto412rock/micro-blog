@@ -22,7 +22,8 @@ func NewServer(config *config.Config, env *controller.Env) *Server {
 	r.LoadHTMLGlob("internal/template/*")
 
 	// 使用紀錄CookieSession的中介層
-	store := cookie.NewStore([]byte("secret"))
+	store := cookie.NewStore([]byte(config.Security.SessionSecret))
+	store.Options(controller.SessionOptions(config.Security.CookieSecure, controller.DefaultSessionMaxAge))
 	r.Use(sessions.Sessions("mysession", store))
 
 	// 使用CSRF驗證的中介層
@@ -32,7 +33,7 @@ func NewServer(config *config.Config, env *controller.Env) *Server {
 				c.String(400, "CSRF token mismatch")
 				c.Abort()
 			},
-			Secret: "🍠D倪iJI98LMㄕhㄠ匡a@o!iz🐭",
+			Secret: config.Security.CSRFSecret,
 		},
 	))
 	/* 無需驗證的路由 */

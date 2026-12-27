@@ -14,9 +14,15 @@ import (
 
 // Injectors from wire.go:
 
-func InitalizeServer() *internal.Server {
-	configConfig := config.ReadConfig()
-	env := controller.NewEnv(configConfig)
+func InitalizeServer() (*internal.Server, error) {
+	configConfig, err := config.ReadConfig()
+	if err != nil {
+		return nil, err
+	}
+	env, err := controller.NewEnv(configConfig)
+	if err != nil {
+		return nil, err
+	}
 	server := internal.NewServer(configConfig, env)
-	return server
+	return server, nil
 }

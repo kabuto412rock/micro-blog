@@ -1,9 +1,6 @@
 package controller
 
 import (
-	"crypto/md5"
-	"encoding/hex"
-	"log"
 	"net/http"
 
 	"github.com/gin-contrib/sessions"
@@ -14,7 +11,7 @@ import (
 
 type Env struct {
 	*model.MyDB
-	salt []byte
+	cookieSecure bool // 是否為 cookie 加上 Secure 屬性(COOKIE_SECURE)
 }
 
 const (
@@ -23,15 +20,12 @@ const (
 	Domain      = "localhost" // WEB Server's domain
 )
 
-func NewEnv(config *cfg.Config) *Env {
+func NewEnv(config *cfg.Config) (*Env, error) {
 	mydb, err := model.New(config)
 	if err != nil {
-		log.Fatal("mydb's error:", err)
+		return nil, err
 	}
-
-	salt := []byte("我是鹽值@w@，用來讓加密更安全Bj4")
-	env := &Env{MyDB: mydb, salt: salt}
-	return env
+	return &Env{MyDB: mydb, cookieSecure: config.Security.CookieSecure}, nil
 }
 
 // AuthRequired 驗證使用者登入的中介層(採用Cookie Session)
@@ -46,12 +40,6 @@ func (e Env) AuthRequired(c *gin.Context) {
 	}
 	// 有登入過的Session紀錄，繼續執行
 	c.Next()
-}
-
-func (e Env) GetMD5Hash(text string) string {
-	hasher := md5.New()
-	hasher.Write([]byte(text))
-	return hex.EncodeToString(hasher.Sum(e.salt))
 }
 
 func NotFoundHandler(c *gin.Context, err error) {
