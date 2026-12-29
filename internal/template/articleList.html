@@ -1,64 +1,50 @@
-<!-- login.html is an index page -->
-
-<!-- Embed the head.html here -->
 {{ template "header.html" .}}
 
-<!-- Content Start -->
 {{$currentUserID := .userID}}
 {{$page := .page}}
-{{$articles := $page.Articles}}
 
+<main id="articleContent">
+    <div id="articleStatus" class="article-status" role="status" aria-live="polite" hidden></div>
 
-<!-- 編輯新文章區塊 -->
-{{template "articleCreate"}}
+    {{template "articleCreate"}}
 
-<ul>
-    {{range $articles}}
-
-    <li>
-        <form id="article{{.ArticleID}}" class="pure-form myForm" style="background-color: white;max-width: 80%;">
-
-            <div style="background-color: lawngreen;">標題 <span style="background-color: white;">{{.Title}}</span></div>
-            <div style="background-color:teal; color: white;">
-                作者
-                <span>
-                    {{if .UserName }}
-                    {{.UserName}}
-                    {{ else}}
-                    <strike style="background-color:lightcoral;">作者已被刪除</strike>
+    <ul id="articlesList" class="article-list">
+        {{range $page.Articles}}
+        <li id="article-row-{{.ArticleID}}" class="article-list-item">
+            <article id="article{{.ArticleID}}" class="article-card">
+                <h2 class="article-title">{{.Title}}</h2>
+                <p class="article-meta">
+                    作者
+                    {{if .UserName}}
+                    <span>{{.UserName}}</span>
+                    {{else}}
+                    <span class="article-deleted-author">作者已被刪除</span>
                     {{end}}
-                </span>
+                    <span class="article-edit-time">{{.EditTime}}</span>
+                </p>
+                <p class="article-body">{{.Content}}</p>
+            </article>
+
+            {{if eq .UserID $currentUserID}}
+            <div class="article-actions">
+                {{template "articleEdit" .}}
+                {{template "articleDelete" .}}
             </div>
-            <div class="">時間<span>{{.EditTime}}</span></div>
-            <textarea style="color: aliceblue; background-color: black;max-width: 100%; width: 100%;" disabled
-                name="content" cols="30" rows="3" placeholder="寫點什麼吧~">{{.Content}}</textarea>
-        </form>
-
-        {{if eq .UserID $currentUserID}}
-        <!-- 編輯articleID文章區塊 -->
-        {{template "articleEdit" .}}
-        <!-- 刪除articleID文章區塊 -->
-        {{template "articleDelete" .}}
+            {{end}}
+        </li>
         {{end}}
+    </ul>
 
-    </li>
-    <br>
-    {{end}}
-</ul>
-<!-- 底部文章頁面連結(導向不同頁數1.2.3.4...) -->
-<div id="pageLink" class="pure.pure-menu">
-    {{range $page.AnotherPageIndices}}
-    <div class="pure.pure-menu-item">
+    <nav id="pageLink" class="article-pagination" aria-label="文章分頁">
+        {{range $page.AnotherPageIndices}}
         {{if ne . $page.CurrentIndex}}
         <a href="list?pageIndex={{.}}&pageSize={{$page.PageSize}}">{{.}}</a>
         {{else}}
-        <a>{{.}}</a>
+        <span aria-current="page">{{.}}</span>
         {{end}}
-    </div>
-    {{end}}
-</div>
-<!-- JS -->
-<script defer src="js/articleList.js"></script>
+        {{end}}
+    </nav>
+</main>
 
-<!-- Embed the footer.html here -->
+<script defer src="js/articleList.js"></script>
 {{ template "footer.html" .}}

@@ -24,3 +24,104 @@
     background: rgb(66, 184, 221); /* this is a light blue */
 }
 /* 設定文章的Form內容 */
+
+.article-status {
+    margin: 1rem 0;
+    padding: 0.75rem 1rem;
+    background: #eaf5ee;
+    color: #184b2b;
+}
+
+.article-status[hidden] {
+    display: none;
+}
+
+.article-status-error {
+    background: #fff0ee;
+    color: #742421;
+}
+
+.article-refresh-button {
+    margin-left: 0.5rem;
+}
+
+.article-compose {
+    margin: 1rem 0 1.5rem;
+}
+
+.article-form {
+    margin-top: 0.75rem;
+    padding: 1rem;
+    background: white;
+}
+
+.article-form input,
+.article-form textarea {
+    box-sizing: border-box;
+    max-width: 100%;
+    width: min(100%, 42rem);
+}
+
+.article-form textarea {
+    resize: vertical;
+}
+
+.article-form-actions,
+.article-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+}
+
+.article-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.article-list-item {
+    margin: 1rem 0;
+}
+
+.article-card {
+    max-width: 48rem;
+    padding: 1rem;
+    background: white;
+}
+
+.article-title {
+    margin: 0 0 0.5rem;
+}
+
+.article-meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    color: #444;
+}
+
+.article-body {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.article-deleted-author {
+    color: #742421;
+    text-decoration: line-through;
+}
+
+.article-delete-form {
+    display: inline;
+}
+
+.article-delete-dialog {
+    max-width: min(28rem, calc(100vw - 2rem));
+}
+
+.article-pagination {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    margin: 1rem 0;
+}

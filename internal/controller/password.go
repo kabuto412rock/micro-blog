@@ -59,5 +59,8 @@ func authenticate(lookup func(userID string) (*model.User, error), userID, passw
 	if !CheckPassword(user.Password, password) {
 		return nil, false
 	}
+	if user.Email != nil && user.EmailVerifiedAt == nil {
+		return nil, false
+	}
 	return user, true
 }

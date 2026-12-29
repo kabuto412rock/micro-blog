@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/gin-contrib/sessions"
@@ -12,12 +13,13 @@ import (
 type Env struct {
 	*model.MyDB
 	cookieSecure bool // 是否為 cookie 加上 Secure 屬性(COOKIE_SECURE)
+	registration *emailVerificationService
+	mailpit      bool
 }
 
 const (
 	UserKey     = "user_id"   // Key for Session & Cookie
 	UserNameKey = "user_name" // Key for Cookie
-	Domain      = "localhost" // WEB Server's domain
 )
 
 func NewEnv(config *cfg.Config) (*Env, error) {
@@ -25,7 +27,30 @@ func NewEnv(config *cfg.Config) (*Env, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Env{MyDB: mydb, cookieSecure: config.Security.CookieSecure}, nil
+	sender, err := newSMTPVerificationSender(*config)
+	if err != nil {
+		return nil, err
+	}
+	registration, err := newEmailVerificationService(mydb, sender, *config)
+	if err != nil {
+		return nil, err
+	}
+	return &Env{
+		MyDB: mydb, cookieSecure: config.Security.CookieSecure,
+		registration: registration, mailpit: config.Email.SMTPHost == "mailpit",
+	}, nil
+}
+
+func (e *Env) RegisterUser(ctx context.Context, userID, username, email, password string) error {
+	return e.registration.register(ctx, userID, username, email, password)
+}
+
+func (e *Env) EmailVerificationTokenValid(token string) (bool, error) {
+	return e.registration.tokenValid(token)
+}
+
+func (e *Env) VerifyEmailToken(token string) (bool, error) {
+	return e.registration.verify(token)
 }
 
 // AuthRequired 驗證使用者登入的中介層(採用Cookie Session)

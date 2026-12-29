@@ -24,10 +24,14 @@ func NewServer(config *config.Config, env *controller.Env) *Server {
 	// 使用紀錄CookieSession的中介層
 	store := cookie.NewStore([]byte(config.Security.SessionSecret))
 	store.Options(controller.SessionOptions(config.Security.CookieSecure, controller.DefaultSessionMaxAge))
-	r.Use(sessions.Sessions("mysession", store))
+	session := sessions.Sessions("mysession", store)
+
+	api := r.Group("/api/v1")
+	api.POST("/register", env.RegisterUserAPI)
+	env.RegisterAPI(api, session, config.Security.SessionSecret)
 
 	// 使用CSRF驗證的中介層
-	r.Use(csrf.Middleware(
+	web := r.Group("", session, csrf.Middleware(
 		csrf.Options{
 			ErrorFunc: func(c *gin.Context) {
 				c.String(400, "CSRF token mismatch")
@@ -36,36 +40,23 @@ func NewServer(config *config.Config, env *controller.Env) *Server {
 			Secret: config.Security.CSRFSecret,
 		},
 	))
-	/* 無需驗證的路由 */
-	// 起始頁面(即登入頁面)
-	r.GET("/", env.Index)
-	// 登入請求
-	r.POST("login", env.Login)
+	web.GET("/", env.Index)
+	web.POST("/login", env.Login)
+	web.GET("/register", env.RegisterGET)
+	web.POST("/register", env.RegisterPOST)
+	web.GET("/verify-email", env.VerifyEmailGET)
+	web.POST("/verify-email", env.VerifyEmailPOST)
 
 	r.Static("/js/", "internal/static/js/")
 	r.Static("/css/", "internal/static/css/")
 	r.Static("/img/", "internal/static/img/")
-	// 註冊請求 Get->回報頁面, Post->
-	r.GET("register", env.RegisterGET)
-	r.POST("register", env.RegisterPOST)
 
-	// 登入驗證的中介層(以是否存在session辨識使用者是否已登入)
-	r.Use(env.AuthRequired)
-
-	// 登出
-	r.GET("logout", env.Logout)
-
-	// 文章列表頁面
-	r.GET("list", env.ArticleList)
-
-	// 新建文章
-	r.POST("create", env.ArticleCreate)
-
-	// 刪除文章
-	r.POST("delete", env.ArticleDelete)
-
-	// 更新文章
-	r.POST("update", env.ArticleEdit)
+	protected := web.Group("", env.AuthRequired)
+	protected.GET("/logout", env.Logout)
+	protected.GET("/list", env.ArticleList)
+	protected.POST("/create", env.ArticleCreate)
+	protected.POST("/delete", env.ArticleDelete)
+	protected.POST("/update", env.ArticleEdit)
 	return &Server{
 		config: config,
 		engine: r,

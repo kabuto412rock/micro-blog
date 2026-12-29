@@ -11,6 +11,8 @@ services:
     env_file:
         # Ensure that the variables in .env match the same variables in devcontainer.json
         - .env
+    depends_on:
+      - mailpit
 
     volumes:
       - ../..:/workspaces:cached
@@ -29,10 +31,18 @@ services:
     restart: unless-stopped
     volumes:
       - mysql-data:/var/lib/mysql
-    env_file:
-      # Ensure that the variables in .env match the same variables in devcontainer.json
-      - .env
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Run make setup to create .devcontainer/.env}
+      MYSQL_USER: ${MYSQL_USER:-dbuser}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Run make setup to create .devcontainer/.env}
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-UserDB}
     ports:
       - 55432:3306
+
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    restart: unless-stopped
+    ports:
+      - 127.0.0.1:8025:8025
     # Add "forwardPorts": ["5432"] to **devcontainer.json** to forward PostgreSQL locally.
     # (Adding the "ports" property to this file will not forward from a Codespace.)

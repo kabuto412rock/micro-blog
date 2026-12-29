@@ -4,44 +4,107 @@ import (
 	"errors"
 	"net/http"
 
-	csrf "github.com/utrack/gin-csrf"
-
 	"github.com/gin-gonic/gin"
+	csrf "github.com/utrack/gin-csrf"
 )
 
-// RegisterGET 返回一個註冊頁面
-func (e Env) RegisterGET(c *gin.Context) {
-	c.HTML(200, "register.html", gin.H{
+type registrationRequest struct {
+	UserID   string `json:"userID" binding:"required"`
+	Username string `json:"username" binding:"required"`
+	Email    string `json:"email" binding:"required"`
+	Password string `json:"password" binding:"required"`
+}
+
+func (e *Env) RegisterGET(c *gin.Context) {
+	c.HTML(http.StatusOK, "register.html", gin.H{
 		"csrfToken": csrf.GetToken(c),
 	})
 }
 
-// RegisterPOST 處理由reigster.html發送的POST註冊請求
-func (e Env) RegisterPOST(c *gin.Context) {
-	// 取得 Post請求內的帳號
-	userID := c.PostForm("userID")
-	// 取得 Post請求內的暱稱
-	username := c.PostForm("username")
-	// 取得 Post請求內的密碼並以 bcrypt 雜湊
-	passwordHash, err := HashPassword(c.PostForm("password"))
-	if err != nil {
-		msg := "無法新建此帳號"
-		if errors.Is(err, ErrPasswordTooLong) {
-			msg = "密碼不可超過 72 bytes"
-		}
-		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": msg})
+func (e *Env) RegisterPOST(c *gin.Context) {
+	request := registrationRequest{
+		UserID: c.PostForm("userID"), Username: c.PostForm("username"),
+		Email: c.PostForm("email"), Password: c.PostForm("password"),
+	}
+	if err := e.RegisterUser(c.Request.Context(), request.UserID, request.Username, request.Email, request.Password); err != nil {
+		status, message := registrationError(err)
+		c.HTML(status, "register.html", gin.H{
+			"csrfToken": csrf.GetToken(c),
+			"userID":    request.UserID,
+			"username":  request.Username,
+			"email":     request.Email,
+			"error":     message,
+		})
 		return
 	}
+	c.HTML(http.StatusAccepted, "emailVerificationSent.html", gin.H{
+		"email":   request.Email,
+		"mailpit": e.mailpit,
+	})
+}
 
-	// 根據帳號、密碼雜湊新增一個User
-	if ok := e.CreateUser(userID, username, passwordHash); !ok {
-		c.AbortWithStatusJSON(http.StatusPermanentRedirect,
-			gin.H{
-				"error": "無法新建此帳號",
-			})
+func (e *Env) RegisterUserAPI(c *gin.Context) {
+	var request registrationRequest
+	if err := bindAPIJSON(c, &request); err != nil || request.UserID == "" || request.Username == "" || request.Email == "" || request.Password == "" {
+		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "userID, username, email, and password are required"})
 		return
 	}
-	// 成功建立User帳號，轉址到主頁面讓使用者自己登入。
-	c.Redirect(http.StatusFound, "/")
-	c.Abort()
+	if err := e.RegisterUser(c.Request.Context(), request.UserID, request.Username, request.Email, request.Password); err != nil {
+		status, message := registrationError(err)
+		c.AbortWithStatusJSON(status, gin.H{"error": message})
+		return
+	}
+	c.JSON(http.StatusAccepted, gin.H{"message": "Check your email for a verification link."})
+}
+
+func registrationError(err error) (int, string) {
+	switch {
+	case errors.Is(err, ErrInvalidRegistration), errors.Is(err, ErrPasswordTooLong):
+		if errors.Is(err, ErrPasswordTooLong) {
+			return http.StatusBadRequest, "Password cannot be longer than 72 bytes."
+		}
+		return http.StatusBadRequest, "Enter a valid account name, display name, email address, and password."
+	case errors.Is(err, ErrRegistrationConflict):
+		return http.StatusConflict, "That account name or email address cannot be registered."
+	case errors.Is(err, ErrEmailDelivery):
+		return http.StatusServiceUnavailable, "The verification email could not be sent. Submit the same registration details again to retry."
+	default:
+		return http.StatusInternalServerError, "Registration is temporarily unavailable. Try again later."
+	}
+}
+
+func (e *Env) VerifyEmailGET(c *gin.Context) {
+	setVerificationResponseHeaders(c)
+	token := c.Query("token")
+	valid, err := e.EmailVerificationTokenValid(token)
+	if err != nil {
+		c.HTML(http.StatusInternalServerError, "emailVerification.html", gin.H{"csrfToken": csrf.GetToken(c), "error": "Email verification is temporarily unavailable. Try again later."})
+		return
+	}
+	if !valid {
+		c.HTML(http.StatusBadRequest, "emailVerification.html", gin.H{"csrfToken": csrf.GetToken(c), "error": "This verification link is invalid or expired. Register again with the same account details to request another link."})
+		return
+	}
+	c.HTML(http.StatusOK, "emailVerification.html", gin.H{"csrfToken": csrf.GetToken(c), "token": token})
+}
+
+func (e *Env) VerifyEmailPOST(c *gin.Context) {
+	setVerificationResponseHeaders(c)
+	token := c.PostForm("token")
+	verified, err := e.VerifyEmailToken(token)
+	if err != nil {
+		c.HTML(http.StatusInternalServerError, "emailVerification.html", gin.H{"csrfToken": csrf.GetToken(c), "error": "Email verification is temporarily unavailable. Try again later."})
+		return
+	}
+	if !verified {
+		c.HTML(http.StatusBadRequest, "emailVerification.html", gin.H{"csrfToken": csrf.GetToken(c), "error": "This verification link is invalid, expired, or already used."})
+		return
+	}
+	c.HTML(http.StatusOK, "emailVerified.html", gin.H{"csrfToken": csrf.GetToken(c)})
+}
+
+func setVerificationResponseHeaders(c *gin.Context) {
+	c.Header("Cache-Control", "no-store")
+	c.Header("Referrer-Policy", "no-referrer")
+	c.Header("X-Content-Type-Options", "nosniff")
 }
