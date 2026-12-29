@@ -126,6 +126,47 @@ func TestLoadCookieSecure(t *testing.T) {
 	}
 }
 
+func TestLoadEmailDefaults(t *testing.T) {
+	cfg, err := Load(writeYAML(t), envFrom(validEnv()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Email.BaseURL != "http://localhost:8080" || cfg.Email.SMTPHost != "mailpit" || cfg.Email.SMTPPort != "1025" {
+		t.Fatalf("unexpected email defaults: %+v", cfg.Email)
+	}
+	if cfg.Email.SMTPFrom != "no-reply@micro-blog.local" || cfg.Email.SMTPTLS {
+		t.Fatalf("unexpected SMTP defaults: %+v", cfg.Email)
+	}
+}
+
+func TestLoadEmailRequiresTLSForSMTPAuthenticationAndProduction(t *testing.T) {
+	tests := []struct {
+		name string
+		set  func(map[string]string)
+	}{
+		{"authenticated SMTP", func(env map[string]string) {
+			env[EnvSMTPUsername] = "user"
+			env[EnvSMTPPassword] = "password"
+		}},
+		{"production", func(env map[string]string) {
+			env[EnvAppEnvironment] = "production"
+		}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			env := validEnv()
+			tt.set(env)
+			if _, err := Load(writeYAML(t), envFrom(env)); err == nil || !strings.Contains(err.Error(), EnvSMTPTLS) {
+				t.Fatalf("Load() error = %v, want %s requirement", err, EnvSMTPTLS)
+			}
+			env[EnvSMTPTLS] = "true"
+			if _, err := Load(writeYAML(t), envFrom(env)); err != nil {
+				t.Fatalf("Load() with TLS enabled error = %v", err)
+			}
+		})
+	}
+}
+
 func TestLoadMissingFile(t *testing.T) {
 	if _, err := Load(filepath.Join(t.TempDir(), "nope.yaml"), envFrom(validEnv())); err == nil {
 		t.Fatal("want error for missing config file")

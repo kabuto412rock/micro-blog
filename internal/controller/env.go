@@ -1,9 +1,8 @@
 package controller
 
 import (
-	"net/http"
+	"context"
 
-	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
 	cfg "github.com/kabuto412rock/microblog/internal/config"
 	"github.com/kabuto412rock/microblog/internal/model"
@@ -11,13 +10,15 @@ import (
 
 type Env struct {
 	*model.MyDB
-	cookieSecure bool // 是否為 cookie 加上 Secure 屬性(COOKIE_SECURE)
+	cookieSecure  bool // 是否為 cookie 加上 Secure 屬性(COOKIE_SECURE)
+	registration  *emailVerificationService
+	passwordReset *passwordResetService
+	mailpit       bool
 }
 
 const (
 	UserKey     = "user_id"   // Key for Session & Cookie
 	UserNameKey = "user_name" // Key for Cookie
-	Domain      = "localhost" // WEB Server's domain
 )
 
 func NewEnv(config *cfg.Config) (*Env, error) {
@@ -25,21 +26,31 @@ func NewEnv(config *cfg.Config) (*Env, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Env{MyDB: mydb, cookieSecure: config.Security.CookieSecure}, nil
+	sender, err := newSMTPVerificationSender(*config)
+	if err != nil {
+		return nil, err
+	}
+	registration, err := newEmailVerificationService(mydb, sender, *config)
+	if err != nil {
+		return nil, err
+	}
+	return &Env{
+		MyDB: mydb, cookieSecure: config.Security.CookieSecure,
+		registration: registration, mailpit: config.Email.SMTPHost == "mailpit",
+		passwordReset: newPasswordResetService(mydb, sender, registration.baseURL),
+	}, nil
 }
 
-// AuthRequired 驗證使用者登入的中介層(採用Cookie Session)
-func (e Env) AuthRequired(c *gin.Context) {
-	session := sessions.Default(c)
-	user := session.Get(UserKey)
+func (e *Env) RegisterUser(ctx context.Context, userID, username, email, password string) error {
+	return e.registration.register(ctx, userID, username, email, password)
+}
 
-	if user == nil {
-		// Abort the request with the appropriate error code
-		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
-		return
-	}
-	// 有登入過的Session紀錄，繼續執行
-	c.Next()
+func (e *Env) EmailVerificationTokenValid(token string) (bool, error) {
+	return e.registration.tokenValid(token)
+}
+
+func (e *Env) VerifyEmailToken(token string) (bool, error) {
+	return e.registration.verify(token)
 }
 
 func NotFoundHandler(c *gin.Context, err error) {

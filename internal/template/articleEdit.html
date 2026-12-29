@@ -1,16 +1,16 @@
-{{define "articleEdit" }}
-<!-- 顯示隱藏編輯區的按鈕  -->
-<button id="showEditButton{{.ArticleID}}" class="pure-button button-success" onclick="showEditPane('{{ .ArticleID}}')">編輯</button>
-<!-- 文章的編輯區 -->
+{{define "articleEdit"}}
+<button id="showEditButton{{.ArticleID}}" class="pure-button button-secondary" type="button" data-action="toggle-edit" data-article-id="{{.ArticleID}}" aria-expanded="false" aria-controls="edit{{.ArticleID}}">編輯</button>
 
-<form hidden class="pure-form-stacked myForm" action="update?articleID={{.ArticleID}}" method="POST" id="edit{{.ArticleID}}">
-    <div >標題</div>
-    <input name="title" type="text" placeholder="輸入標題" value="{{.Title}}" >
-    <div>內容</div>
-    <textarea name="content" cols="30" placeholder="寫點什麼吧~" style="max-width: 80%;width: 80%;">{{.Content}}</textarea>
+<form hidden class="pure-form pure-form-stacked article-form article-edit-form" action="update?articleID={{.ArticleID}}" method="POST" id="edit{{.ArticleID}}" data-article-id="{{.ArticleID}}">
+    <label for="editTitle{{.ArticleID}}">標題</label>
+    <input id="editTitle{{.ArticleID}}" name="title" type="text" placeholder="輸入標題" value="{{.Title}}" required>
+    <label for="editContent{{.ArticleID}}">內容</label>
+    <textarea id="editContent{{.ArticleID}}" name="content" rows="8" placeholder="寫點什麼吧~" required>{{.Content}}</textarea>
 
-    <input class="pure-button" type="submit" value="儲存">
-    <button class="pure-button" onclick="showEditPane('{{ .ArticleID}}');return false;">取消</button>
+    <div class="article-form-actions">
+        <button class="pure-button pure-button-primary" type="submit">儲存</button>
+        <button class="pure-button" type="button" data-action="toggle-edit" data-article-id="{{.ArticleID}}" aria-controls="edit{{.ArticleID}}">取消</button>
+        <button class="pure-button" type="button" data-action="native-submit" hidden>使用一般表單提交</button>
+    </div>
 </form>
-
 {{end}}

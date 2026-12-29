@@ -4,6 +4,7 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/kabuto412rock/microblog/internal/model"
 	"golang.org/x/crypto/bcrypt"
@@ -57,7 +58,9 @@ func TestAuthenticate(t *testing.T) {
 		t.Fatal(err)
 	}
 	users := map[string]*model.User{
-		"alice": {UserID: "alice", Name: "Alice", Password: hash},
+		"alice":    {UserID: "alice", Name: "Alice", Password: hash},
+		"pending":  {UserID: "pending", Name: "Pending", Password: hash, Email: stringPointer("pending@example.com")},
+		"verified": {UserID: "verified", Name: "Verified", Password: hash, Email: stringPointer("verified@example.com"), EmailVerifiedAt: timePointer(time.Now())},
 	}
 	var lookedUp []string
 	lookup := func(id string) (*model.User, error) {
@@ -69,14 +72,16 @@ func TestAuthenticate(t *testing.T) {
 	}
 
 	tests := []struct {
-		name, userID, password string
-		wantOK                 bool
+		name, userID, password, wantName string
+		wantOK                           bool
 	}{
-		{"correct password", "alice", "s3cret", true},
-		{"wrong password", "alice", "nope", false},
-		{"unknown user", "bob", "s3cret", false},
-		{"empty password", "alice", "", false},
-		{"empty user", "", "s3cret", false},
+		{"legacy account without email", "alice", "s3cret", "Alice", true},
+		{"verified email", "verified", "s3cret", "Verified", true},
+		{"unverified email", "pending", "s3cret", "", false},
+		{"wrong password", "alice", "nope", "", false},
+		{"unknown user", "bob", "s3cret", "", false},
+		{"empty password", "alice", "", "", false},
+		{"empty user", "", "s3cret", "", false},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
@@ -84,7 +89,7 @@ func TestAuthenticate(t *testing.T) {
 			if ok != tt.wantOK {
 				t.Fatalf("ok = %v, want %v", ok, tt.wantOK)
 			}
-			if ok && user.Name != "Alice" {
+			if ok && user.Name != tt.wantName {
 				t.Errorf("user = %+v", user)
 			}
 			if !ok && user != nil {
@@ -99,4 +104,12 @@ func TestAuthenticate(t *testing.T) {
 			t.Error("lookup must be called with the user ID only")
 		}
 	}
+}
+
+func stringPointer(value string) *string {
+	return &value
+}
+
+func timePointer(value time.Time) *time.Time {
+	return &value
 }

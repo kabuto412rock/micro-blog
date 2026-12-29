@@ -77,6 +77,9 @@ func TestCookiesSameSiteAndSecure(t *testing.T) {
 				if !c.HttpOnly {
 					t.Errorf("secure=%v %s %s: HttpOnly missing: %q", secure, path, name, raw)
 				}
+				if c.Domain != "" {
+					t.Errorf("%s cookie should be host-only, got domain %q", name, c.Domain)
+				}
 			}
 			if path == "/login" {
 				if c := findCookie(t, resp, "mysession"); c.MaxAge != LoginSessionMaxAge {

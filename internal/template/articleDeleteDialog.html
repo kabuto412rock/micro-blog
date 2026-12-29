@@ -1,11 +1,13 @@
-{{define "articleDelete" }}
-<button id="deleteArticle{{.ArticleID}}" class="pure-button button-error" onclick="showDeleteDialog('{{ .ArticleID}}')">刪除</button>
-<dialog id="deleteDialog{{.ArticleID}}">
-    <form method="dialog">
-        <p>是否刪除Dialog?</p>
-        <button class="pure-button-active button-error" onclick="deleteArticle('{{.ArticleID}}');return false;">刪除</button>
-        <button class="pure-button-active">取消</button>
-    </form>                
-</dialog>
-
+{{define "articleDelete"}}
+<form class="article-delete-form" action="delete?articleID={{.ArticleID}}" method="POST">
+    <button id="deleteArticle{{.ArticleID}}" class="pure-button button-error" type="button" data-action="show-delete" data-article-id="{{.ArticleID}}" aria-haspopup="dialog">刪除</button>
+    <dialog id="deleteDialog{{.ArticleID}}" class="article-delete-dialog" aria-labelledby="deleteDialogTitle{{.ArticleID}}">
+        <p id="deleteDialogTitle{{.ArticleID}}">確定要刪除這篇文章嗎？</p>
+        <div class="article-form-actions">
+            <button class="pure-button button-error" type="submit" data-action="confirm-delete" data-article-id="{{.ArticleID}}">刪除文章</button>
+            <button class="pure-button" type="button" data-action="close-delete" data-article-id="{{.ArticleID}}">取消</button>
+            <button class="pure-button" type="submit" data-action="native-submit" hidden>使用一般表單提交</button>
+        </div>
+    </dialog>
+</form>
 {{end}}

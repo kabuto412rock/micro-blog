@@ -4,16 +4,25 @@ import (
 	"fmt"
 	"os"
 	"strconv"
+	"strings"
 
 	"gopkg.in/yaml.v2"
 )
 
 // 從環境變數讀取的機敏設定名稱
 const (
-	EnvSessionSecret = "SESSION_SECRET" // Cookie Session 簽章金鑰
-	EnvCSRFSecret    = "CSRF_SECRET"    // CSRF token 的 secret
-	EnvDBPassword    = "MYSQL_PASSWORD" // 資料庫使用者密碼(與 docker-compose 的 MySQL 設定共用)
-	EnvCookieSecure  = "COOKIE_SECURE"  // 設為 true 時 cookie 加上 Secure 屬性(HTTPS 環境使用)
+	EnvSessionSecret  = "SESSION_SECRET" // Cookie Session 簽章金鑰
+	EnvCSRFSecret     = "CSRF_SECRET"    // CSRF token 的 secret
+	EnvDBPassword     = "MYSQL_PASSWORD" // 資料庫使用者密碼(與 docker-compose 的 MySQL 設定共用)
+	EnvCookieSecure   = "COOKIE_SECURE"  // 設為 true 時 cookie 加上 Secure 屬性(HTTPS 環境使用)
+	EnvAppBaseURL     = "APP_BASE_URL"
+	EnvAppEnvironment = "APP_ENV"
+	EnvSMTPHost       = "SMTP_HOST"
+	EnvSMTPPort       = "SMTP_PORT"
+	EnvSMTPUsername   = "SMTP_USERNAME"
+	EnvSMTPPassword   = "SMTP_PASSWORD"
+	EnvSMTPFrom       = "SMTP_FROM"
+	EnvSMTPTLS        = "SMTP_TLS"
 
 	// MinSecretLength 機敏設定的最小長度(bytes)
 	MinSecretLength = 32
@@ -38,6 +47,17 @@ type Config struct {
 		SessionSecret string
 		CSRFSecret    string
 		CookieSecure  bool
+	} `yaml:"-"`
+
+	Email struct {
+		BaseURL      string
+		Environment  string
+		SMTPHost     string
+		SMTPPort     string
+		SMTPUsername string
+		SMTPPassword string
+		SMTPFrom     string
+		SMTPTLS      bool
 	} `yaml:"-"`
 }
 
@@ -83,7 +103,36 @@ func (cfg *Config) loadEnv(lookupEnv func(string) (string, bool)) error {
 		}
 		cfg.Security.CookieSecure = secure
 	}
+	cfg.Email.BaseURL = envValue(lookupEnv, EnvAppBaseURL, "http://localhost:8080")
+	cfg.Email.Environment = envValue(lookupEnv, EnvAppEnvironment, "development")
+	cfg.Email.SMTPHost = envValue(lookupEnv, EnvSMTPHost, "mailpit")
+	cfg.Email.SMTPPort = envValue(lookupEnv, EnvSMTPPort, "1025")
+	cfg.Email.SMTPUsername = envValue(lookupEnv, EnvSMTPUsername, "")
+	cfg.Email.SMTPPassword = envValue(lookupEnv, EnvSMTPPassword, "")
+	cfg.Email.SMTPFrom = envValue(lookupEnv, EnvSMTPFrom, "no-reply@micro-blog.local")
+	if value := envValue(lookupEnv, EnvSMTPTLS, "false"); value != "" {
+		cfg.Email.SMTPTLS, err = strconv.ParseBool(value)
+		if err != nil {
+			return fmt.Errorf("environment variable %s must be true or false", EnvSMTPTLS)
+		}
+	}
+	if cfg.Email.SMTPUsername != "" && cfg.Email.SMTPPassword == "" {
+		return fmt.Errorf("environment variable %s is required when %s is set", EnvSMTPPassword, EnvSMTPUsername)
+	}
+	if cfg.Email.SMTPUsername == "" && cfg.Email.SMTPPassword != "" {
+		return fmt.Errorf("environment variable %s is required when %s is set", EnvSMTPUsername, EnvSMTPPassword)
+	}
+	if (cfg.Email.SMTPUsername != "" || strings.EqualFold(cfg.Email.Environment, "production")) && !cfg.Email.SMTPTLS {
+		return fmt.Errorf("environment variable %s must be true when SMTP authentication is configured or APP_ENV is production", EnvSMTPTLS)
+	}
 	return nil
+}
+
+func envValue(lookupEnv func(string) (string, bool), key, fallback string) string {
+	if value, ok := lookupEnv(key); ok {
+		return value
+	}
+	return fallback
 }
 
 func requireSecret(lookupEnv func(string) (string, bool), name string) (string, error) {

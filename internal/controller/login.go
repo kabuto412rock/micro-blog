@@ -24,6 +24,7 @@ func (e *Env) Login(c *gin.Context) {
 	// 成功登入
 	session := sessions.Default(c)
 	session.Set(UserKey, user.UserID)
+	setSessionAuthVersion(session, user.AuthVersion)
 	session.Options(SessionOptions(e.cookieSecure, LoginSessionMaxAge))
 	if err := session.Save(); err != nil {
 		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{

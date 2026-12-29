@@ -1,19 +1,13 @@
 # MicroBlog
 
-## a bolg server using Gin framework written in Go and MySQL database
+使用 Go、Gin 與 MySQL 的微型部落格。
 
 ## 功能實現
 
-1. 文章CRUD(Create, Read, Update, Delete)
-2. 基本使用者登入、登出、session驗證
-3. 密碼以 bcrypt 雜湊後存到資料庫
-4. 註冊帳號(無Email驗證，單純新增帳號)
-5. 基本防範XSS、CSRF攻擊
-## 未來目標
-1. 將PostForm 改成使用AJax的方式更新資料。
-2. 使用JWT token授權取得資料
-3. 註冊新帳號(預計使用Email驗證)
-4. 將model介面都改成REST API形式配合第一項執行
+1. 文章列表與分頁，透過 REST API 新增、編輯和刪除文章。網頁使用 Fetch 更新列表。
+2. 網頁登入和登出使用 Cookie session，REST API 使用短效 JWT。
+3. 新帳號須完成電子郵件驗證。舊帳號可登入綁定信箱，並用已驗證的信箱重設密碼。
+4. 密碼以 bcrypt 雜湊後儲存，網頁表單保留 CSRF 驗證。
 
 ## 開發環境要求
 - 安裝[Docker Desktop](https://www.docker.com/products/docker-desktop/)
@@ -50,4 +44,32 @@
 > 欲修改Server和DB的一般設定，請查看[config.yaml](./config.yaml)；密碼與金鑰只從環境變數讀取  
 > 已改為使用VSCode的 devcontainer容器啟動
 
-## 介面說明
+## 註冊與驗證
+
+在網頁註冊新帳號後，開啟 [Mailpit 開發信箱](http://localhost:8025)，從驗證信開啟連結、確認電子郵件，再回到網站登入。連結可使用一次，有效期為 24 小時。使用相同帳號、電子郵件和密碼重新送出註冊，可以補寄驗證信。
+
+已有開發容器時，執行 **Dev Containers: Rebuild Container** 啟動 Mailpit。現有 `.env` 可以繼續使用。
+
+部署時，請設定 `APP_ENV=production`、`APP_BASE_URL` 為站點的 HTTPS 網址，並設定 `SMTP_HOST`、`SMTP_PORT`、`SMTP_FROM` 和 `SMTP_TLS=true`。若郵件伺服器需要登入，再設定 `SMTP_USERNAME` 和 `SMTP_PASSWORD`。HTTPS 站點也請設定 `COOKIE_SECURE=true`。
+
+## 綁定信箱與重設密碼
+
+- 舊帳號登入後可開啟 **電子郵件設定**，輸入目前密碼及想綁定的信箱，再從確認信完成綁定。
+- 從登入頁開啟 **忘記密碼**，輸入已驗證的信箱。重設連結有效 30 分鐘，只能使用一次。設定新密碼後，先前的網頁登入和 API token 都會失效，請用新密碼登入。
+
+## REST API
+
+下列路徑都以 `/api/v1` 開頭。登入或交換 JWT 後，對文章端點送出 `Authorization: Bearer <access_token>`。
+
+| 方法及路徑 | 用途 |
+| --- | --- |
+| `POST /register` | 註冊並寄送驗證信。JSON 欄位為 `userID`、`username`、`email`、`password`。 |
+| `POST /login` | 使用 `userID` 和 `password` 取得 JWT。 |
+| `GET /token` | 用網頁登入的 Cookie session 取得 JWT。 |
+| `GET /articles?pageIndex=1&pageSize=5` | 取得分頁文章列表。 |
+| `GET /articles/:id` | 取得單篇文章。 |
+| `POST /articles` | 新增文章。JSON 欄位為 `title`、`content`。 |
+| `PATCH /articles/:id` | 編輯自己的文章。JSON 欄位為 `title`、`content`。 |
+| `DELETE /articles/:id` | 刪除自己的文章。 |
+
+`POST /login` 和 `GET /token` 回傳 `access_token`、`token_type` 和 `expires_in`。JWT 有效 15 分鐘。網頁將 JWT 留在記憶體，重新載入頁面後會用現有的 session 再取得。

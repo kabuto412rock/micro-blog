@@ -1,0 +1,16 @@
+{{ template "header.html" .}}
+<main class="pure-form">
+    {{if .error}}
+    <h1>無法驗證電子郵件</h1>
+    <p role="alert">{{.error}}</p>
+    <a class="pure-button" href="/register">回註冊頁面</a>
+    {{else}}
+    <h1>驗證電子郵件</h1>
+    <p>確認此電子郵件地址，完成帳號註冊。</p>
+    <form action="/verify-email" method="POST">
+        <input type="hidden" name="token" value="{{.token}}">
+        <button class="pure-button pure-button-primary" type="submit">驗證電子郵件</button>
+    </form>
+    {{end}}
+</main>
+{{ template "footer.html" .}}

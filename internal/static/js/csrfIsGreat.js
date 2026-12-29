@@ -5,5 +5,7 @@ csrfTokenInput.name = "_csrf";
 csrfTokenInput.type="hidden";
 csrfTokenInput.value = csrfTokenContent1;
 for (var i = 0; i < allForms.length; i++) {
-  allForms[i].appendChild(csrfTokenInput.cloneNode());
+  if (!allForms[i].querySelector('input[name="_csrf"]')) {
+    allForms[i].appendChild(csrfTokenInput.cloneNode());
+  }
 }

@@ -1,0 +1,41 @@
+{{ template "header.html" .}}
+<main class="pure-form pure-form-stacked account-email-page">
+    <h1>帳號電子郵件</h1>
+
+    {{if .error}}
+    <p class="form-error" role="alert">{{.error}}</p>
+    {{end}}
+    {{if .notice}}
+    <p class="form-notice" role="status">{{.notice}}</p>
+    {{end}}
+
+    {{if .email}}
+    <p>已設定電子郵件：<strong>{{.email}}</strong></p>
+    {{if .verified}}
+    <p>電子郵件已驗證。你可以使用它重設密碼。</p>
+    {{else}}
+    <p>這個電子郵件地址尚未完成驗證。</p>
+    {{end}}
+    {{else}}
+    {{if .pendingEmail}}
+    <p>待驗證的電子郵件：<strong>{{.pendingEmail}}</strong></p>
+    {{if .mailpit}}
+    <p><a href="http://localhost:8025" target="_blank" rel="noreferrer">開啟開發信箱</a></p>
+    {{end}}
+    {{end}}
+
+    <form action="/account/email" method="POST">
+        <input type="hidden" name="_csrf" value="{{.csrfToken}}">
+        <label for="accountEmailAddress">電子郵件</label>
+        <input id="accountEmailAddress" type="email" name="email" value="{{.emailInput}}" autocomplete="email" maxlength="254" required>
+
+        <label for="accountEmailPassword">目前密碼</label>
+        <input id="accountEmailPassword" type="password" name="password" autocomplete="current-password" required>
+
+        <button class="pure-button pure-button-primary" type="submit">寄送驗證信</button>
+    </form>
+    {{end}}
+
+    <p><a class="pure-button" href="/list">返回文章列表</a></p>
+</main>
+{{ template "footer.html" .}}

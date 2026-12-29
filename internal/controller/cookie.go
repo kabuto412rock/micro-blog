@@ -30,5 +30,5 @@ func SessionOptions(secure bool, maxAge int) sessions.Options {
 // setUserNameCookie 設定使用者暱稱 cookie(HttpOnly、SameSite=Lax，secure 為 true 時加上 Secure)
 func setUserNameCookie(c *gin.Context, username string, secure bool) {
 	c.SetSameSite(http.SameSiteLaxMode)
-	c.SetCookie(UserNameKey, username, UserNameCookieMaxAge, "/", Domain, secure, true)
+	c.SetCookie(UserNameKey, username, UserNameCookieMaxAge, "/", "", secure, true)
 }
