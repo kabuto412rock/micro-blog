@@ -2,7 +2,7 @@ package model
 
 type User struct {
 	UserID   string    `gorm:"type:varchar(255);uniqueIndex"`
-	Name     string    `gorm:"type:varchat(255)"`
+	Name     string    `gorm:"type:varchar(255)"`
 	Password string    `gorm:"type:varchar(255)"`
 	Token    string    `gorm:"type:varchar(255)"`
 	Articles []Article `gorm:"foreignKey:UserID;references:UserID"`

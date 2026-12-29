@@ -32,7 +32,7 @@ func New(config *cfg.Config) (*MyDB, error) {
 	}
 
 	// Migrate the schema
-	if err := db.AutoMigrate(&Article{}, &User{}); err != nil {
+	if err := db.AutoMigrate(&User{}, &Article{}); err != nil {
 		return nil, fmt.Errorf("failed to migrate database: %w", err)
 	}
 	return &MyDB{db}, nil
