@@ -3,6 +3,7 @@ package controller
 import (
 	"crypto/hmac"
 	"crypto/sha256"
+	"errors"
 	"net/http"
 	"strings"
 	"time"
@@ -10,6 +11,7 @@ import (
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
+	"gorm.io/gorm"
 )
 
 const (
@@ -31,14 +33,22 @@ func deriveAPITokenKey(sessionSecret string) []byte {
 	return mac.Sum(nil)
 }
 
-func issueAPIToken(sessionSecret, userID string, now time.Time) (apiTokenResponse, error) {
-	claims := jwt.RegisteredClaims{
-		Issuer:    apiTokenIssuer,
-		Subject:   userID,
-		Audience:  jwt.ClaimStrings{apiTokenAudience},
-		IssuedAt:  jwt.NewNumericDate(now),
-		NotBefore: jwt.NewNumericDate(now),
-		ExpiresAt: jwt.NewNumericDate(now.Add(apiTokenLifetime)),
+type apiTokenClaims struct {
+	jwt.RegisteredClaims
+	AuthVersion int64 `json:"auth_version"`
+}
+
+func issueAPIToken(sessionSecret, userID string, authVersion int64, now time.Time) (apiTokenResponse, error) {
+	claims := apiTokenClaims{
+		RegisteredClaims: jwt.RegisteredClaims{
+			Issuer:    apiTokenIssuer,
+			Subject:   userID,
+			Audience:  jwt.ClaimStrings{apiTokenAudience},
+			IssuedAt:  jwt.NewNumericDate(now),
+			NotBefore: jwt.NewNumericDate(now),
+			ExpiresAt: jwt.NewNumericDate(now.Add(apiTokenLifetime)),
+		},
+		AuthVersion: authVersion,
 	}
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
 	signed, err := token.SignedString(deriveAPITokenKey(sessionSecret))
@@ -52,8 +62,8 @@ func issueAPIToken(sessionSecret, userID string, now time.Time) (apiTokenRespons
 	}, nil
 }
 
-func parseAPIToken(sessionSecret, tokenString string, now time.Time) (string, error) {
-	claims := &jwt.RegisteredClaims{}
+func parseAPIToken(sessionSecret, tokenString string, now time.Time) (apiTokenClaims, error) {
+	claims := &apiTokenClaims{}
 	token, err := jwt.ParseWithClaims(tokenString, claims, func(token *jwt.Token) (interface{}, error) {
 		if token.Method != jwt.SigningMethodHS256 {
 			return nil, jwt.ErrTokenSignatureInvalid
@@ -67,12 +77,12 @@ func parseAPIToken(sessionSecret, tokenString string, now time.Time) (string, er
 		jwt.WithTimeFunc(func() time.Time { return now }),
 	)
 	if err != nil {
-		return "", err
+		return apiTokenClaims{}, err
 	}
 	if !token.Valid || claims.Subject == "" {
-		return "", jwt.ErrTokenInvalidClaims
+		return apiTokenClaims{}, jwt.ErrTokenInvalidClaims
 	}
-	return claims.Subject, nil
+	return *claims, nil
 }
 
 func (e *Env) RegisterAPI(router *gin.RouterGroup, session gin.HandlerFunc, sessionSecret string) {
@@ -80,7 +90,7 @@ func (e *Env) RegisterAPI(router *gin.RouterGroup, session gin.HandlerFunc, sess
 	router.GET("/token", session, e.apiSessionToken(sessionSecret))
 
 	protected := router.Group("")
-	protected.Use(apiBearerAuth(sessionSecret))
+	protected.Use(apiBearerAuth(sessionSecret, e.currentAuthVersion))
 	protected.GET("/articles", e.apiListArticles)
 	protected.POST("/articles", e.apiCreateArticle)
 	protected.GET("/articles/:id", e.apiGetArticle)
@@ -103,23 +113,38 @@ func (e *Env) apiLogin(sessionSecret string) gin.HandlerFunc {
 			writeAPIError(c, http.StatusUnauthorized, "invalid credentials")
 			return
 		}
-		writeAPIToken(c, sessionSecret, user.UserID)
+		writeAPIToken(c, sessionSecret, user.UserID, user.AuthVersion)
 	}
 }
 
 func (e *Env) apiSessionToken(sessionSecret string) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		userID, ok := sessionsUserID(c)
+		userID, authVersion, ok := sessionsUserID(c)
 		if !ok {
 			writeAPIError(c, http.StatusUnauthorized, "unauthorized")
 			return
 		}
-		writeAPIToken(c, sessionSecret, userID)
+		currentVersion, err := e.currentAuthVersion(userID)
+		if err != nil {
+			if !errors.Is(err, gorm.ErrRecordNotFound) {
+				writeAPIError(c, http.StatusServiceUnavailable, "authentication is temporarily unavailable")
+				return
+			}
+			clearLoginSession(c, sessions.Default(c), e.cookieSecure)
+			writeAPIError(c, http.StatusUnauthorized, "login session is no longer valid")
+			return
+		}
+		if currentVersion != authVersion {
+			clearLoginSession(c, sessions.Default(c), e.cookieSecure)
+			writeAPIError(c, http.StatusUnauthorized, "login session is no longer valid")
+			return
+		}
+		writeAPIToken(c, sessionSecret, userID, currentVersion)
 	}
 }
 
-func writeAPIToken(c *gin.Context, sessionSecret, userID string) {
-	token, err := issueAPIToken(sessionSecret, userID, time.Now())
+func writeAPIToken(c *gin.Context, sessionSecret, userID string, authVersion int64) {
+	token, err := issueAPIToken(sessionSecret, userID, authVersion, time.Now())
 	if err != nil {
 		writeAPIError(c, http.StatusInternalServerError, "could not issue access token")
 		return
@@ -128,24 +153,41 @@ func writeAPIToken(c *gin.Context, sessionSecret, userID string) {
 	c.JSON(http.StatusOK, token)
 }
 
-func apiBearerAuth(sessionSecret string) gin.HandlerFunc {
+func apiBearerAuth(sessionSecret string, currentAuthVersion func(string) (int64, error)) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		parts := strings.Fields(c.GetHeader("Authorization"))
 		if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
 			writeAPIError(c, http.StatusUnauthorized, "bearer token required")
 			return
 		}
-		userID, err := parseAPIToken(sessionSecret, parts[1], time.Now())
+		claims, err := parseAPIToken(sessionSecret, parts[1], time.Now())
 		if err != nil {
 			writeAPIError(c, http.StatusUnauthorized, "invalid or expired access token")
 			return
 		}
-		c.Set(apiUserContextKey, userID)
+		currentVersion, err := currentAuthVersion(claims.Subject)
+		if err != nil {
+			if !errors.Is(err, gorm.ErrRecordNotFound) {
+				writeAPIError(c, http.StatusServiceUnavailable, "authentication is temporarily unavailable")
+				return
+			}
+			writeAPIError(c, http.StatusUnauthorized, "invalid or revoked access token")
+			return
+		}
+		if claims.AuthVersion != currentVersion {
+			writeAPIError(c, http.StatusUnauthorized, "invalid or revoked access token")
+			return
+		}
+		c.Set(apiUserContextKey, claims.Subject)
 		c.Next()
 	}
 }
 
-func sessionsUserID(c *gin.Context) (string, bool) {
-	id, ok := sessions.Default(c).Get(UserKey).(string)
-	return id, ok && id != ""
+func sessionsUserID(c *gin.Context) (string, int64, bool) {
+	session := sessions.Default(c)
+	id, ok := session.Get(UserKey).(string)
+	if !ok || id == "" {
+		return "", 0, false
+	}
+	return id, sessionAuthVersion(session), true
 }

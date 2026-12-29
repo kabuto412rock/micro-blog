@@ -8,10 +8,15 @@ type User struct {
 	UserID                     string  `gorm:"type:varchar(255);uniqueIndex"`
 	Name                       string  `gorm:"type:varchar(255)"`
 	Password                   string  `gorm:"type:varchar(255)"`
+	AuthVersion                int64   `gorm:"not null;default:0"`
 	Email                      *string `gorm:"type:varchar(254);uniqueIndex"`
+	PendingEmail               *string `gorm:"type:varchar(254)"`
 	EmailVerificationTokenHash *string `gorm:"type:char(64);uniqueIndex"`
 	EmailVerificationExpiresAt *time.Time
 	EmailVerifiedAt            *time.Time
+	PasswordResetTokenHash     *string `gorm:"type:char(64);uniqueIndex"`
+	PasswordResetExpiresAt     *time.Time
+	PasswordResetSentAt        *time.Time
 	Token                      string    `gorm:"type:varchar(255)"`
 	Articles                   []Article `gorm:"foreignKey:UserID;references:UserID"`
 	// `userID` varchar(30) NOT NULL DEFAULT '',
@@ -67,14 +72,14 @@ func (db MyDB) UpdatePendingEmailVerification(userID, email, tokenHash string, e
 func (db MyDB) EmailVerificationTokenValid(tokenHash string, now time.Time) (bool, error) {
 	var count int64
 	result := db.Model(&User{}).
-		Where("email_verification_token_hash = ? AND email_verification_expires_at > ? AND email_verified_at IS NULL", tokenHash, now).
+		Where("email_verification_token_hash = ? AND email_verification_expires_at > ? AND email IS NOT NULL AND email_verified_at IS NULL", tokenHash, now).
 		Count(&count)
 	return count == 1, result.Error
 }
 
 func (db MyDB) VerifyEmailToken(tokenHash string, now time.Time) (bool, error) {
 	result := db.Model(&User{}).
-		Where("email_verification_token_hash = ? AND email_verification_expires_at > ? AND email_verified_at IS NULL", tokenHash, now).
+		Where("email_verification_token_hash = ? AND email_verification_expires_at > ? AND email IS NOT NULL AND email_verified_at IS NULL", tokenHash, now).
 		Updates(map[string]any{
 			"email_verified_at":             now,
 			"email_verification_token_hash": nil,

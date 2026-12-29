@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -8,29 +9,30 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
+	"gorm.io/gorm"
 )
 
 func TestIssueAndParseAPIToken(t *testing.T) {
 	now := time.Date(2025, time.January, 2, 3, 4, 5, 0, time.UTC)
-	response, err := issueAPIToken("session secret", "user-123", now)
+	response, err := issueAPIToken("session secret", "user-123", 7, now)
 	if err != nil {
 		t.Fatalf("issueAPIToken returned an error: %v", err)
 	}
 	if response.TokenType != "Bearer" || response.ExpiresIn != int64(apiTokenLifetime.Seconds()) {
 		t.Fatalf("unexpected token response: %#v", response)
 	}
-	userID, err := parseAPIToken("session secret", response.AccessToken, now)
+	claims, err := parseAPIToken("session secret", response.AccessToken, now)
 	if err != nil {
 		t.Fatalf("parseAPIToken returned an error: %v", err)
 	}
-	if userID != "user-123" {
-		t.Fatalf("got user ID %q, want %q", userID, "user-123")
+	if claims.Subject != "user-123" || claims.AuthVersion != 7 {
+		t.Fatalf("got subject/version %q/%d, want user-123/7", claims.Subject, claims.AuthVersion)
 	}
 }
 
 func TestParseAPITokenRejectsInvalidTokens(t *testing.T) {
 	now := time.Date(2025, time.January, 2, 3, 4, 5, 0, time.UTC)
-	valid, err := issueAPIToken("session secret", "user-123", now)
+	valid, err := issueAPIToken("session secret", "user-123", 0, now)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,8 +58,8 @@ func TestParseAPITokenRejectsInvalidTokens(t *testing.T) {
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			if userID, err := parseAPIToken(test.secret, test.token, test.now); err == nil {
-				t.Fatalf("accepted invalid token for user %q", userID)
+			if claims, err := parseAPIToken(test.secret, test.token, test.now); err == nil {
+				t.Fatalf("accepted invalid token for user %q", claims.Subject)
 			}
 		})
 	}
@@ -66,7 +68,7 @@ func TestParseAPITokenRejectsInvalidTokens(t *testing.T) {
 func TestAPIBearerAuthRejectsMissingAndMalformedAuthorization(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
-	router.GET("/articles", apiBearerAuth("session secret"), func(c *gin.Context) {
+	router.GET("/articles", apiBearerAuth("session secret", func(string) (int64, error) { return 0, nil }), func(c *gin.Context) {
 		c.Status(http.StatusNoContent)
 	})
 
@@ -78,5 +80,38 @@ func TestAPIBearerAuthRejectsMissingAndMalformedAuthorization(t *testing.T) {
 		if recorder.Code != http.StatusUnauthorized {
 			t.Errorf("Authorization %q returned status %d, want %d", authorization, recorder.Code, http.StatusUnauthorized)
 		}
+	}
+}
+
+func TestAPIBearerAuthRejectsRevokedAndMissingUsers(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	now := time.Now().UTC()
+	issued, err := issueAPIToken("session secret", "user-123", 2, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		name       string
+		lookup     func(string) (int64, error)
+		wantStatus int
+	}{
+		{name: "revoked version", lookup: func(string) (int64, error) { return 3, nil }, wantStatus: http.StatusUnauthorized},
+		{name: "missing user", lookup: func(string) (int64, error) { return 0, gorm.ErrRecordNotFound }, wantStatus: http.StatusUnauthorized},
+		{name: "database unavailable", lookup: func(string) (int64, error) { return 0, errors.New("database unavailable") }, wantStatus: http.StatusServiceUnavailable},
+		{name: "current version", lookup: func(string) (int64, error) { return 2, nil }, wantStatus: http.StatusNoContent},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			router := gin.New()
+			router.GET("/articles", apiBearerAuth("session secret", test.lookup), func(c *gin.Context) {
+				c.Status(http.StatusNoContent)
+			})
+			recorder := httptest.NewRecorder()
+			request := httptest.NewRequest(http.MethodGet, "/articles", nil)
+			request.Header.Set("Authorization", "Bearer "+issued.AccessToken)
+			router.ServeHTTP(recorder, request)
+			if recorder.Code != test.wantStatus {
+				t.Fatalf("got status %d, want %d", recorder.Code, test.wantStatus)
+			}
+		})
 	}
 }

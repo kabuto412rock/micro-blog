@@ -6,7 +6,7 @@
 
 1. 文章列表與分頁，透過 REST API 新增、編輯和刪除文章。網頁使用 Fetch 更新列表。
 2. 網頁登入和登出使用 Cookie session，REST API 使用短效 JWT。
-3. 新帳號須完成電子郵件驗證。已存在且沒有電子郵件的帳號仍可登入。
+3. 新帳號須完成電子郵件驗證。舊帳號可登入綁定信箱，並用已驗證的信箱重設密碼。
 4. 密碼以 bcrypt 雜湊後儲存，網頁表單保留 CSRF 驗證。
 
 ## 開發環境要求
@@ -51,6 +51,11 @@
 已有開發容器時，執行 **Dev Containers: Rebuild Container** 啟動 Mailpit。現有 `.env` 可以繼續使用。
 
 部署時，請設定 `APP_ENV=production`、`APP_BASE_URL` 為站點的 HTTPS 網址，並設定 `SMTP_HOST`、`SMTP_PORT`、`SMTP_FROM` 和 `SMTP_TLS=true`。若郵件伺服器需要登入，再設定 `SMTP_USERNAME` 和 `SMTP_PASSWORD`。HTTPS 站點也請設定 `COOKIE_SECURE=true`。
+
+## 綁定信箱與重設密碼
+
+- 舊帳號登入後可開啟 **電子郵件設定**，輸入目前密碼及想綁定的信箱，再從確認信完成綁定。
+- 從登入頁開啟 **忘記密碼**，輸入已驗證的信箱。重設連結有效 30 分鐘，只能使用一次。設定新密碼後，先前的網頁登入和 API token 都會失效，請用新密碼登入。
 
 ## REST API
 

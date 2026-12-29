@@ -192,6 +192,17 @@ func newSMTPVerificationSender(settings config.Config) (*smtpVerificationSender,
 }
 
 func (s *smtpVerificationSender) SendVerificationEmail(ctx context.Context, recipient, verificationURL string) error {
+	return s.sendEmail(ctx, recipient, "Verify your MicroBlog email",
+		"Open this link to verify your email address. It expires in 24 hours.\r\n\r\n"+verificationURL)
+}
+
+func (s *smtpVerificationSender) SendPasswordResetEmail(ctx context.Context, recipient, resetURL string) error {
+	return s.sendEmail(ctx, recipient, "Reset your MicroBlog password",
+		"Open this link to reset your password. It expires in 30 minutes and can only be used once.\r\n"+
+			"If you did not request this change, you can ignore this email.\r\n\r\n"+resetURL)
+}
+
+func (s *smtpVerificationSender) sendEmail(ctx context.Context, recipient, subject, text string) error {
 	address, err := mail.ParseAddress(recipient)
 	if err != nil || address.Address != recipient {
 		return fmt.Errorf("invalid recipient email address")
@@ -246,11 +257,11 @@ func (s *smtpVerificationSender) SendVerificationEmail(ctx context.Context, reci
 	}
 	message := "From: " + (&mail.Address{Address: from.Address}).String() + "\r\n" +
 		"To: " + (&mail.Address{Address: address.Address}).String() + "\r\n" +
-		"Subject: Verify your MicroBlog email\r\n" +
+		"Subject: " + subject + "\r\n" +
 		"MIME-Version: 1.0\r\n" +
 		"Content-Type: text/plain; charset=UTF-8\r\n" +
 		"\r\n" +
-		"Open this link to verify your email address. It expires in 24 hours.\r\n\r\n" + verificationURL + "\r\n"
+		text + "\r\n"
 	if _, err := io.WriteString(body, message); err != nil {
 		_ = body.Close()
 		return fmt.Errorf("write SMTP message: %w", err)

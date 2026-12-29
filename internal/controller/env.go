@@ -2,9 +2,7 @@ package controller
 
 import (
 	"context"
-	"net/http"
 
-	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
 	cfg "github.com/kabuto412rock/microblog/internal/config"
 	"github.com/kabuto412rock/microblog/internal/model"
@@ -12,9 +10,10 @@ import (
 
 type Env struct {
 	*model.MyDB
-	cookieSecure bool // 是否為 cookie 加上 Secure 屬性(COOKIE_SECURE)
-	registration *emailVerificationService
-	mailpit      bool
+	cookieSecure  bool // 是否為 cookie 加上 Secure 屬性(COOKIE_SECURE)
+	registration  *emailVerificationService
+	passwordReset *passwordResetService
+	mailpit       bool
 }
 
 const (
@@ -38,6 +37,7 @@ func NewEnv(config *cfg.Config) (*Env, error) {
 	return &Env{
 		MyDB: mydb, cookieSecure: config.Security.CookieSecure,
 		registration: registration, mailpit: config.Email.SMTPHost == "mailpit",
+		passwordReset: newPasswordResetService(mydb, sender, registration.baseURL),
 	}, nil
 }
 
@@ -51,20 +51,6 @@ func (e *Env) EmailVerificationTokenValid(token string) (bool, error) {
 
 func (e *Env) VerifyEmailToken(token string) (bool, error) {
 	return e.registration.verify(token)
-}
-
-// AuthRequired 驗證使用者登入的中介層(採用Cookie Session)
-func (e Env) AuthRequired(c *gin.Context) {
-	session := sessions.Default(c)
-	user := session.Get(UserKey)
-
-	if user == nil {
-		// Abort the request with the appropriate error code
-		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
-		return
-	}
-	// 有登入過的Session紀錄，繼續執行
-	c.Next()
 }
 
 func NotFoundHandler(c *gin.Context, err error) {

@@ -1,0 +1,21 @@
+{{ template "header.html" .}}
+<main class="pure-form account-email-verify-page">
+    {{if .error}}
+    <h1>無法綁定電子郵件</h1>
+    <p class="form-error" role="alert">{{.error}}</p>
+    <a class="pure-button" href="/account/email">帳號電子郵件設定</a>
+    {{else if .verified}}
+    <h1>電子郵件已綁定</h1>
+    <p>你現在可以使用這個電子郵件地址重設密碼。</p>
+    <a class="pure-button pure-button-primary" href="/list">返回文章列表</a>
+    {{else}}
+    <h1>確認帳號電子郵件</h1>
+    <p>確認此電子郵件地址，並完成帳號綁定。</p>
+    <form action="/account/email/verify" method="POST">
+        <input type="hidden" name="_csrf" value="{{.csrfToken}}">
+        <input type="hidden" name="token" value="{{.token}}">
+        <button class="pure-button pure-button-primary" type="submit">確認並綁定</button>
+    </form>
+    {{end}}
+</main>
+{{ template "footer.html" .}}
