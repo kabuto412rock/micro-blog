@@ -5,6 +5,8 @@ GO ?= go
 BIN_DIR := bin
 WIRE := wire
 SWAG := swag
+AIR_VERSION := v1.68.0
+AIR_BIN := $(CURDIR)/bin/air-$(AIR_VERSION)/air
 
 # 標籤和鏈接標誌變數
 TAGS ?= 
@@ -13,7 +15,37 @@ LDFLAGS ?= -s -w
 
 # 生成執行檔
 build: 
+	mkdir -p $(BIN_DIR)
 	$(GO) build -o $(BIN_DIR)/$(EXECUTABLE) ./cmd/$(EXECUTABLE)
+
+# 建立本機開發環境設定，已存在的 .env 會保留
+.PHONY: setup
+setup:
+	@if [ -e .devcontainer/.env ]; then \
+		echo ".devcontainer/.env already exists; keeping it"; \
+	else \
+		set -eu; \
+		umask 077; \
+		tmp=$$(mktemp .devcontainer/.env.XXXXXX); \
+		trap 'rm -f "$$tmp"' 0 HUP INT TERM; \
+		cp .devcontainer/.env.example "$$tmp"; \
+		for key in MYSQL_ROOT_PASSWORD MYSQL_PASSWORD SESSION_SECRET CSRF_SECRET; do \
+			secret=$$(openssl rand -hex 32); \
+			sed -i "s/^$$key=$$/$$key=$$secret/" "$$tmp"; \
+		done; \
+		if ln -T "$$tmp" .devcontainer/.env 2>/dev/null; then \
+			rm -f "$$tmp"; \
+			trap - 0 HUP INT TERM; \
+			echo "Created .devcontainer/.env with fresh development secrets"; \
+		else \
+			if [ -e .devcontainer/.env ] || [ -L .devcontainer/.env ]; then \
+				echo ".devcontainer/.env already exists; keeping it"; \
+			else \
+				echo "could not create .devcontainer/.env" >&2; \
+				exit 1; \
+			fi; \
+		fi; \
+	fi
 
 install:
 	${GO} install github.com/google/wire/cmd/wire@latest
@@ -37,15 +69,15 @@ run: prebuild
 # install air command
 .PHONY: air
 air:
-	@hash air > /dev/null 2>&1; \
-	if [ $$? -ne 0 ]; then \
-		$(GO) install github.com/air-verse/air@latest; \
+	@if ! test -x "$(AIR_BIN)" || ! $(GO) version -m "$(AIR_BIN)" 2>/dev/null | grep -Eq 'mod[[:space:]]+github.com/air-verse/air[[:space:]]+$(AIR_VERSION)([[:space:]]|$$)'; then \
+		mkdir -p "$(CURDIR)/bin/air-$(AIR_VERSION)"; \
+		GOBIN="$(CURDIR)/bin/air-$(AIR_VERSION)" $(GO) install github.com/air-verse/air@$(AIR_VERSION); \
 	fi
 
 # run air
 .PHONY: dev
 dev: air
-	air --build.cmd "make build" --build.bin "${BIN_DIR}/${EXECUTABLE}"
+	GOFLAGS="$${GOFLAGS:+$$GOFLAGS }-buildvcs=false" "$(AIR_BIN)" --build.cmd "make build" --build.entrypoint "${BIN_DIR}/${EXECUTABLE}"
 
 # air --build.cmd "make build" --build.bin "bin/api-service" -build.exclude_dir=docs -build.exclude_file=wire_gen.go
 
