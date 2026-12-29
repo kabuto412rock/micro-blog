@@ -24,11 +24,11 @@
     ```bash
     git clone https://github.com/kabuto412rock/micro-blog.git 
     ```
-1. 建立環境變數檔(此檔含密碼與金鑰，已被 `.gitignore` 排除，請勿 commit)
+1. 在專案根目錄建立本機環境變數檔。命令會產生密碼與金鑰，並設定只有目前使用者可讀寫。檔案已加入 `.gitignore`，請勿 commit。
     ```bash
-    cp .devcontainer/.env.example .devcontainer/.env
+    make setup
     ```
-    用 `openssl rand -hex 32` 分別產生隨機值，填入 `.devcontainer/.env` 中的：
+    `make setup` 只在檔案不存在時建立 `.devcontainer/.env`。再次執行會保留現有設定。產生的值如下：
 
     | 變數 | 說明 |
     | --- | --- |
@@ -39,8 +39,7 @@
     | `COOKIE_SECURE` | 以 HTTPS 提供服務時設為 `true`，cookie 會加上 `Secure`；本機 HTTP 開發維持 `false` |
 
     > `SESSION_SECRET`、`CSRF_SECRET`、`MYSQL_PASSWORD` 缺少或短於 32 bytes 時，Server 會直接啟動失敗。  
-    > MySQL 只在資料卷第一次建立時套用 `MYSQL_PASSWORD`；若已有舊的 `mysql-data` 資料卷，修改密碼後需重建資料卷(`docker volume rm` 對應的 volume)或在 MySQL 內用 `ALTER USER` 更新密碼。  
-    > 修改 `.env` 後需重新建置容器(`Dev Containers: Rebuild Container`)才會生效。
+    > MySQL 只在資料卷第一次建立時套用帳密。重建容器時會保留既有資料卷與資料庫密碼。若修改 `.env`，請重新建置容器(`Dev Containers: Rebuild Container`)讓新設定傳入容器；若已初始化資料卷，也要同步更新 MySQL 內的帳密。
 2. 使用VSCode開啟專案，按下快捷鍵`F1`，選擇`dev containers: Reopen in Container`
 3. 上述內容成功後進到容器，執行以下指令
     ```bash
