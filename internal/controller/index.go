@@ -6,8 +6,8 @@ import (
 
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
+	"github.com/kabuto412rock/microblog/internal/account"
 	csrf "github.com/utrack/gin-csrf"
-	"gorm.io/gorm"
 )
 
 func (e *Env) Index(c *gin.Context) {
@@ -22,9 +22,9 @@ func (e *Env) Index(c *gin.Context) {
 		})
 		return
 	}
-	currentVersion, err := e.currentAuthVersion(userIDString)
+	currentVersion, err := e.currentAuthVersion(c.Request.Context(), userIDString)
 	if err != nil {
-		if !errors.Is(err, gorm.ErrRecordNotFound) {
+		if !errors.Is(err, account.ErrNotFound) {
 			c.AbortWithStatusJSON(http.StatusServiceUnavailable, gin.H{"error": "authentication is temporarily unavailable"})
 			return
 		}

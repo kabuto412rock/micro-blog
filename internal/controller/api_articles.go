@@ -8,13 +8,13 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humagin"
 	"github.com/gin-gonic/gin"
+	"github.com/kabuto412rock/microblog/internal/account"
 	"github.com/kabuto412rock/microblog/internal/article"
-	"github.com/kabuto412rock/microblog/internal/model"
-	"gorm.io/gorm"
 )
 
 const maxAPIRequestBody = 1 << 20
@@ -44,6 +44,25 @@ func writeAPIError(c *gin.Context, status int, message string) {
 	c.JSON(status, apiErrorResponse{Error: message})
 }
 
+// Article 是新增文章的回應
+type Article struct {
+	ArticleID int       `json:"article_id"`
+	UserID    string    `json:"user_id"`
+	Title     string    `json:"title"`
+	Content   string    `json:"content"`
+	EditTime  time.Time `json:"edit_time"`
+}
+
+// ArticleResult 是查詢文章的回應，另含作者的顯示名稱
+type ArticleResult struct {
+	ArticleID int       `json:"article_id"`
+	UserID    string    `json:"user_id"`
+	Title     string    `json:"title"`
+	Content   string    `json:"content"`
+	EditTime  time.Time `json:"edit_time"`
+	UserName  string    `json:"user_name"`
+}
+
 type apiArticleInput struct {
 	Title   string `json:"title" minLength:"1" maxLength:"255" doc:"Article title (up to 255 bytes)."`
 	Content string `json:"content" minLength:"1" doc:"Article content."`
@@ -55,10 +74,10 @@ type apiArticlesPageInput struct {
 }
 
 type apiArticlesPageBody struct {
-	Articles   []model.ArticleResult `json:"articles"`
-	PageIndex  int                   `json:"pageIndex"`
-	PageSize   int                   `json:"pageSize"`
-	TotalCount int64                 `json:"totalCount"`
+	Articles   []ArticleResult `json:"articles"`
+	PageIndex  int             `json:"pageIndex"`
+	PageSize   int             `json:"pageSize"`
+	TotalCount int64           `json:"totalCount"`
 }
 
 type apiArticlesPageOutput struct {
@@ -66,11 +85,11 @@ type apiArticlesPageOutput struct {
 }
 
 type apiArticleBody struct {
-	Article model.Article `json:"article"`
+	Article Article `json:"article"`
 }
 
 type apiArticleResultBody struct {
-	Article model.ArticleResult `json:"article"`
+	Article ArticleResult `json:"article"`
 }
 
 type apiArticleOutput struct {
@@ -120,7 +139,7 @@ func (e *Env) RegisterHumaArticles(router *gin.Engine, group *gin.RouterGroup, s
 			return
 		}
 		ginContext := humagin.Unwrap(ctx)
-		userID, status, message := validateAPIBearer(ginContext.GetHeader("Authorization"), sessionSecret, e.currentAuthVersion)
+		userID, status, message := validateAPIBearer(ginContext.Request.Context(), ginContext.GetHeader("Authorization"), sessionSecret, e.currentAuthVersion)
 		if status != 0 {
 			ginContext.AbortWithStatusJSON(status, gin.H{"error": message})
 			return
@@ -170,8 +189,8 @@ func (e *Env) RegisterHumaArticles(router *gin.Engine, group *gin.RouterGroup, s
 	})
 
 	huma.Register(api, huma.Operation{OperationID: "getCurrentUser", Method: http.MethodGet, Path: "/me", Summary: "Get the current user's public profile", Security: security}, func(ctx context.Context, _ *struct{}) (*apiMeOutput, error) {
-		user, err := e.GetUserByID(apiSubject(ctx))
-		if errors.Is(err, gorm.ErrRecordNotFound) {
+		user, err := e.accounts.Get(ctx, apiSubject(ctx))
+		if errors.Is(err, account.ErrNotFound) {
 			return nil, huma.NewError(http.StatusUnauthorized, "invalid or revoked access token")
 		}
 		if err != nil {
@@ -197,16 +216,16 @@ func apiSubject(ctx context.Context) string {
 	return userID
 }
 
-func articleModel(value article.Article) model.Article {
-	return model.Article{ArticleID: value.ID, UserID: value.OwnerID, Title: value.Title, Content: value.Content, EditTime: value.EditTime}
+func articleModel(value article.Article) Article {
+	return Article{ArticleID: value.ID, UserID: value.OwnerID, Title: value.Title, Content: value.Content, EditTime: value.EditTime}
 }
 
-func articleResult(value article.Article) model.ArticleResult {
-	return model.ArticleResult{ArticleID: value.ID, UserID: value.OwnerID, Title: value.Title, Content: value.Content, EditTime: value.EditTime, UserName: value.AuthorName}
+func articleResult(value article.Article) ArticleResult {
+	return ArticleResult{ArticleID: value.ID, UserID: value.OwnerID, Title: value.Title, Content: value.Content, EditTime: value.EditTime, UserName: value.AuthorName}
 }
 
-func articleResults(values []article.Article) []model.ArticleResult {
-	result := make([]model.ArticleResult, 0, len(values))
+func articleResults(values []article.Article) []ArticleResult {
+	result := make([]ArticleResult, 0, len(values))
 	for _, value := range values {
 		result = append(result, articleResult(value))
 	}

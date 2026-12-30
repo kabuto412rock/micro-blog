@@ -1,10 +1,10 @@
-package controller
+package account
 
 import (
+	"context"
 	"errors"
 	"sync"
 
-	"github.com/kabuto412rock/microblog/internal/model"
 	"golang.org/x/crypto/bcrypt"
 )
 
@@ -46,21 +46,21 @@ func getDummyHash() string {
 	return dummyHash
 }
 
-// authenticate 先用帳號查詢使用者，再以 bcrypt 比對密碼
-func authenticate(lookup func(userID string) (*model.User, error), userID, password string) (*model.User, bool) {
+// Authenticate 先用帳號查詢使用者，再以 bcrypt 比對密碼。信箱尚未驗證的新帳號不能登入。
+func (s *Service) Authenticate(ctx context.Context, userID, password string) (Account, bool) {
 	if userID == "" || password == "" {
-		return nil, false
+		return Account{}, false
 	}
-	user, err := lookup(userID)
-	if err != nil || user == nil {
+	account, err := s.repo.Get(ctx, userID)
+	if err != nil {
 		CheckPassword(getDummyHash(), password)
-		return nil, false
+		return Account{}, false
 	}
-	if !CheckPassword(user.Password, password) {
-		return nil, false
+	if !CheckPassword(account.PasswordHash, password) {
+		return Account{}, false
 	}
-	if user.Email != nil && user.EmailVerifiedAt == nil {
-		return nil, false
+	if account.Email != "" && !account.EmailVerified {
+		return Account{}, false
 	}
-	return user, true
+	return account, true
 }

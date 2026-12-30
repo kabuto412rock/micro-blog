@@ -12,7 +12,7 @@ func (e *Env) Login(c *gin.Context) {
 	password := c.PostForm("password")
 
 	// 先用帳號查使用者，再用 bcrypt 比對密碼
-	user, ok := authenticate(e.GetUserByID, userID, password)
+	user, ok := e.accounts.Authenticate(c.Request.Context(), userID, password)
 	if !ok {
 		// 登入失敗
 		c.JSON(200, gin.H{

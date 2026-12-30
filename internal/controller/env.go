@@ -3,18 +3,17 @@ package controller
 import (
 	"context"
 
+	"github.com/kabuto412rock/microblog/internal/account"
 	"github.com/kabuto412rock/microblog/internal/article"
 	cfg "github.com/kabuto412rock/microblog/internal/config"
-	"github.com/kabuto412rock/microblog/internal/model"
 )
 
+// Env 提供處理程式需要的用例。處理程式只能透過用例讀寫資料，不直接接觸資料庫。
 type Env struct {
-	*model.MyDB
-	articles      *article.Service
-	cookieSecure  bool // 是否為 cookie 加上 Secure 屬性(COOKIE_SECURE)
-	registration  *emailVerificationService
-	passwordReset *passwordResetService
-	mailpit       bool
+	articles     *article.Service
+	accounts     *account.Service
+	cookieSecure bool // 是否為 cookie 加上 Secure 屬性(COOKIE_SECURE)
+	mailpit      bool // 是否顯示本機開發信箱的連結
 }
 
 const (
@@ -22,34 +21,15 @@ const (
 	UserNameKey = "user_name" // Key for Cookie
 )
 
-func NewEnv(config *cfg.Config) (*Env, error) {
-	mydb, err := model.New(config)
-	if err != nil {
-		return nil, err
-	}
-	sender, err := newSMTPVerificationSender(*config)
-	if err != nil {
-		return nil, err
-	}
-	registration, err := newEmailVerificationService(mydb, sender, *config)
-	if err != nil {
-		return nil, err
-	}
+func NewEnv(config *cfg.Config, articles *article.Service, accounts *account.Service) *Env {
 	return &Env{
-		MyDB: mydb, articles: article.NewService(model.NewArticleRepository(mydb)), cookieSecure: config.Security.CookieSecure,
-		registration: registration, mailpit: config.Email.SMTPHost == "mailpit",
-		passwordReset: newPasswordResetService(mydb, sender, registration.baseURL),
-	}, nil
+		articles:     articles,
+		accounts:     accounts,
+		cookieSecure: config.Security.CookieSecure,
+		mailpit:      config.Email.SMTPHost == "mailpit",
+	}
 }
 
-func (e *Env) RegisterUser(ctx context.Context, userID, username, email, password string) error {
-	return e.registration.register(ctx, userID, username, email, password)
-}
-
-func (e *Env) EmailVerificationTokenValid(token string) (bool, error) {
-	return e.registration.tokenValid(token)
-}
-
-func (e *Env) VerifyEmailToken(token string) (bool, error) {
-	return e.registration.verify(token)
+func (e *Env) currentAuthVersion(ctx context.Context, userID string) (int64, error) {
+	return e.accounts.AuthVersion(ctx, userID)
 }
