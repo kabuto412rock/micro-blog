@@ -1,13 +1,22 @@
 <!-- login.html is an index page -->
 <!-- Embed the head.html here -->
 {{ template "header.html" .}}
-<form class="pure-form-stacked" action="/login" method="POST">
-    <input type="text" name="userID" placeholder="帳號" autocomplete="on">
-    <input type="password" name="password" placeholder="密碼" autocomplete="on">
-    <input class="pure-button-primary" type="submit" value="登入">
-    <a class="pure-button-hover" href="/register">註冊帳號</a>
-    <a href="/forgot-password">忘記密碼</a>
-</form>
+<main class="auth-panel">
+    <h1>登入</h1>
+    {{if .error}}<p role="alert">{{.error}}</p>{{end}}
+    <form action="/login" method="POST">
+        <input type="hidden" name="_csrf" value="{{.csrfToken}}">
+        <label for="userID">帳號</label>
+        <input id="userID" type="text" name="userID" autocomplete="username" required>
+        <label for="password">密碼</label>
+        <input id="password" type="password" name="password" autocomplete="current-password" required>
+        <button type="submit">登入</button>
+    </form>
+    <nav class="auth-links" aria-label="帳號操作">
+        <a href="/register">建立帳號</a>
+        <a href="/forgot-password">忘記密碼？</a>
+    </nav>
+</main>
 
 <!-- Embed the footer.html here -->
 {{ template "footer.html" .}}

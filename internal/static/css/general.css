@@ -2,27 +2,8 @@
 
 .content {
     position: relative;
-    margin:3px auto;
-    max-width: 768px;
 }
 
-
-.buttn-succeoss {
-    background-color: rgb(28, 184, 65); /* this is a green */
-    color: white;
-}
-
-.button-error {
-    background: rgb(202, 60, 60); /* this is a maroon */
-}
-
-.button-warning {
-    background: rgb(223, 117, 20); /* this is an orange */
-}
-
-.button-secondary {
-    background: rgb(66, 184, 221); /* this is a light blue */
-}
 /* 設定文章的Form內容 */
 
 .article-status {
@@ -52,7 +33,9 @@
 .article-form {
     margin-top: 0.75rem;
     padding: 1rem;
-    background: white;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--paper);
 }
 
 .article-form input,
@@ -87,7 +70,9 @@
 .article-card {
     max-width: 48rem;
     padding: 1rem;
-    background: white;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--paper);
 }
 
 .article-title {

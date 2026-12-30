@@ -2,21 +2,26 @@
 <!-- Embed the head.html here -->
 {{ template "header.html" .}}
 
-<form class="pure-form" action="/register" method="POST">
-    {{if .error}}<p role="alert">{{.error}}</p>{{end}}
-    <label for="userID">帳號</label>
-    <input class="pure-input-1-3" id="userID" type="text" name="userID" value="{{.userID}}" autocomplete="username" maxlength="255" required>
-    <label for="username">暱稱</label>
-    <input class="pure-input-1-3" id="username" type="text" name="username" value="{{.username}}" autocomplete="nickname" maxlength="255" required>
-    <label for="email">電子郵件</label>
-    <input class="pure-input-1-3" id="email" type="email" name="email" value="{{.email}}" autocomplete="email" maxlength="254" required>
-    <label for="password">密碼</label>
-    <input class="pure-input-1-3" id="password" type="password" name="password" autocomplete="new-password" required>
-    <div class="pure.pure-button-group">
-        <button class="pure-button pure-button-primary" type="submit">註冊</button>
-        <a class="pure-button pure-button-hover" href="/">回登入畫面</a>
-    </div>
-</form>
+<main class="auth-panel">
+    <h1>建立帳號</h1>
+    <p class="auth-intro">完成電子郵件驗證後即可登入。</p>
+    <form action="/register" method="POST">
+        <input type="hidden" name="_csrf" value="{{.csrfToken}}">
+        {{if .error}}<p role="alert">{{.error}}</p>{{end}}
+        <label for="userID">帳號</label>
+        <input id="userID" type="text" name="userID" value="{{.userID}}" autocomplete="username" maxlength="255" required>
+        <label for="username">暱稱</label>
+        <input id="username" type="text" name="username" value="{{.username}}" autocomplete="nickname" maxlength="255" required>
+        <label for="email">電子郵件</label>
+        <input id="email" type="email" name="email" value="{{.email}}" autocomplete="email" maxlength="254" required>
+        <label for="password">密碼</label>
+        <input id="password" type="password" name="password" autocomplete="new-password" required>
+        <div class="auth-links">
+            <button type="submit">註冊</button>
+            <a href="/">返回登入</a>
+        </div>
+    </form>
+</main>
 
 <!-- Embed the footer.html here -->
 {{ template "footer.html" .}}
