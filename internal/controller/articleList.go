@@ -1,47 +1,72 @@
 package controller
 
 import (
-	"fmt"
 	"net/http"
 	"strconv"
 
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
+	"github.com/kabuto412rock/microblog/internal/article"
+	"github.com/kabuto412rock/microblog/internal/model"
 	csrf "github.com/utrack/gin-csrf"
 )
 
+const (
+	defaultArticlePageSize = 5
+	maxArticlePageSize     = 25
+)
+
+// articleListPage 是 articleList.html 需要的資料
+type articleListPage struct {
+	Articles           []model.ArticleResult
+	CurrentIndex       int
+	AnotherPageIndices []int
+	PageSize           int
+}
+
 func (e *Env) ArticleList(c *gin.Context) {
-	session := sessions.Default(c)
-	userID := session.Get(UserKey)
+	// 請求路徑的 pageIndex 或 pageSize 有誤時改用預設值
+	index, err := strconv.Atoi(c.Query("pageIndex"))
+	if err != nil || index < 1 {
+		index = 1
+	}
+	size, err := strconv.Atoi(c.Query("pageSize"))
+	if err != nil || size < 1 || size > maxArticlePageSize {
+		size = defaultArticlePageSize
+	}
 
-	username, err := c.Cookie(UserNameKey)
-	// 使用者根本沒登入or登入時USER_NAME失效一樣錯誤返回
+	page, err := e.articles.List(c.Request.Context(), index, size)
 	if err != nil {
-		NotFoundHandler(c, err)
+		writeArticleErrorPage(c, http.StatusInternalServerError, "目前無法載入文章列表，請稍後再試。")
 		return
 	}
-	pageIndex, err := strconv.Atoi(c.Query("pageIndex"))
-	pageSize, err := strconv.Atoi(c.Query("pageSize"))
+	data := articlePageData(c)
+	data["page"] = articleListPage{
+		Articles:           articleResults(page.Articles),
+		CurrentIndex:       page.Index,
+		AnotherPageIndices: articlePageLinks(page),
+		PageSize:           page.Size,
+	}
+	c.HTML(http.StatusOK, "articleList.html", data)
+}
 
-	// 請求路徑的pageindex和pagesize有誤，幫忙重設定來到第一頁
-	if err != nil || pageIndex <= 0 {
-		pageIndex = 1
+// articlePageData 是舊版文章頁共用的頁首資料。暱稱 cookie 遺失時改顯示帳號。
+func articlePageData(c *gin.Context) gin.H {
+	userID, _ := sessions.Default(c).Get(UserKey).(string)
+	username, err := c.Cookie(UserNameKey)
+	if err != nil || username == "" {
+		username = userID
 	}
-	if pageSize > 25 || pageSize < 1 {
-		pageSize = 5
+	return gin.H{"userID": userID, "username": username, "csrfToken": csrf.GetToken(c)}
+}
+
+// articlePageLinks 列出目前頁面前後各兩頁的頁碼
+func articlePageLinks(page article.Page) []int {
+	size := int64(page.Size)
+	last := int((page.TotalCount + size - 1) / size)
+	var links []int
+	for i := max(1, page.Index-2); i <= min(last, page.Index+2); i++ {
+		links = append(links, i)
 	}
-	page, ok := e.GetArticlePageByIndex(pageIndex, pageSize)
-	if !ok {
-		c.JSON(http.StatusExpectationFailed,
-			gin.H{
-				"error": fmt.Sprintf("User %s, you can't get all articles.", username),
-			})
-		return
-	}
-	c.HTML(200, "articleList.html", gin.H{
-		"username":  username,
-		"userID":    userID,
-		"page":      page,
-		"csrfToken": csrf.GetToken(c),
-	})
+	return links
 }

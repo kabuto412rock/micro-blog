@@ -129,9 +129,8 @@ func (e *Env) RegisterHumaArticles(router *gin.Engine, group *gin.RouterGroup, s
 	})
 
 	security := []map[string][]string{{"bearerAuth": {}}}
-	articles := article.NewService(model.NewArticleRepository(e.MyDB))
 	huma.Register(api, huma.Operation{OperationID: "listArticles", Method: http.MethodGet, Path: "/articles", Summary: "List articles", Security: security}, func(ctx context.Context, input *apiArticlesPageInput) (*apiArticlesPageOutput, error) {
-		page, err := articles.List(ctx, input.PageIndex, input.PageSize)
+		page, err := e.articles.List(ctx, input.PageIndex, input.PageSize)
 		if err != nil {
 			return nil, articleAPIError(err, "could not list articles")
 		}
@@ -139,7 +138,7 @@ func (e *Env) RegisterHumaArticles(router *gin.Engine, group *gin.RouterGroup, s
 	})
 
 	huma.Register(api, huma.Operation{OperationID: "createArticle", Method: http.MethodPost, Path: "/articles", Summary: "Create an article", DefaultStatus: http.StatusCreated, Security: security, MaxBodyBytes: maxAPIRequestBody}, func(ctx context.Context, input *struct{ Body apiArticleInput }) (*apiArticleOutput, error) {
-		created, err := articles.Create(ctx, apiSubject(ctx), article.Draft{Title: input.Body.Title, Content: input.Body.Content})
+		created, err := e.articles.Create(ctx, apiSubject(ctx), article.Draft{Title: input.Body.Title, Content: input.Body.Content})
 		if err != nil {
 			return nil, articleAPIError(err, "could not create article")
 		}
@@ -147,7 +146,7 @@ func (e *Env) RegisterHumaArticles(router *gin.Engine, group *gin.RouterGroup, s
 	})
 
 	huma.Register(api, huma.Operation{OperationID: "getArticle", Method: http.MethodGet, Path: "/articles/{id}", Summary: "Get an article", Security: security}, func(ctx context.Context, input *apiArticleIDInput) (*apiArticleResultOutput, error) {
-		value, err := articles.Get(ctx, input.ID)
+		value, err := e.articles.Get(ctx, input.ID)
 		if err != nil {
 			return nil, articleAPIError(err, "could not retrieve article")
 		}
@@ -155,7 +154,7 @@ func (e *Env) RegisterHumaArticles(router *gin.Engine, group *gin.RouterGroup, s
 	})
 
 	huma.Register(api, huma.Operation{OperationID: "updateArticle", Method: http.MethodPatch, Path: "/articles/{id}", Summary: "Update an owned article", Security: security, MaxBodyBytes: maxAPIRequestBody}, func(ctx context.Context, input *apiUpdateArticleInput) (*apiArticleResultOutput, error) {
-		value, err := articles.Update(ctx, input.ID, apiSubject(ctx), article.Draft{Title: input.Body.Title, Content: input.Body.Content})
+		value, err := e.articles.Update(ctx, input.ID, apiSubject(ctx), article.Draft{Title: input.Body.Title, Content: input.Body.Content})
 		if err != nil {
 			return nil, articleAPIError(err, "could not update article")
 		}
@@ -163,7 +162,7 @@ func (e *Env) RegisterHumaArticles(router *gin.Engine, group *gin.RouterGroup, s
 	})
 
 	huma.Register(api, huma.Operation{OperationID: "deleteArticle", Method: http.MethodDelete, Path: "/articles/{id}", Summary: "Delete an owned article", DefaultStatus: http.StatusNoContent, Security: security}, func(ctx context.Context, input *apiArticleIDInput) (*struct{}, error) {
-		err := articles.Delete(ctx, input.ID, apiSubject(ctx))
+		err := e.articles.Delete(ctx, input.ID, apiSubject(ctx))
 		if err != nil {
 			return nil, articleAPIError(err, "could not delete article")
 		}

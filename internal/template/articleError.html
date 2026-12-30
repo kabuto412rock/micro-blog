@@ -1,0 +1,9 @@
+{{ template "header.html" .}}
+
+<main class="auth-panel">
+    <h1>無法完成操作</h1>
+    <p role="alert">{{.error}}</p>
+    <a class="pure-button pure-button-primary" href="/list">返回文章列表</a>
+</main>
+
+{{ template "footer.html" .}}

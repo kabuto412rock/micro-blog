@@ -3,13 +3,14 @@ package controller
 import (
 	"context"
 
-	"github.com/gin-gonic/gin"
+	"github.com/kabuto412rock/microblog/internal/article"
 	cfg "github.com/kabuto412rock/microblog/internal/config"
 	"github.com/kabuto412rock/microblog/internal/model"
 )
 
 type Env struct {
 	*model.MyDB
+	articles      *article.Service
 	cookieSecure  bool // 是否為 cookie 加上 Secure 屬性(COOKIE_SECURE)
 	registration  *emailVerificationService
 	passwordReset *passwordResetService
@@ -35,7 +36,7 @@ func NewEnv(config *cfg.Config) (*Env, error) {
 		return nil, err
 	}
 	return &Env{
-		MyDB: mydb, cookieSecure: config.Security.CookieSecure,
+		MyDB: mydb, articles: article.NewService(model.NewArticleRepository(mydb)), cookieSecure: config.Security.CookieSecure,
 		registration: registration, mailpit: config.Email.SMTPHost == "mailpit",
 		passwordReset: newPasswordResetService(mydb, sender, registration.baseURL),
 	}, nil
@@ -51,11 +52,4 @@ func (e *Env) EmailVerificationTokenValid(token string) (bool, error) {
 
 func (e *Env) VerifyEmailToken(token string) (bool, error) {
 	return e.registration.verify(token)
-}
-
-func NotFoundHandler(c *gin.Context, err error) {
-	c.JSON(404, gin.H{
-		"error": "兄弟，你的錯誤是:" + err.Error(),
-	})
-	c.Abort()
 }
