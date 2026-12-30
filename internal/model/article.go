@@ -6,11 +6,10 @@ import (
 )
 
 type ArticlePage struct {
-	Articles           []ArticleResult
-	CurrentIndex       int
-	AnotherPageIndices []int
-	PageSize           int
-	TotalCount         int64
+	Articles     []ArticleResult
+	CurrentIndex int
+	PageSize     int
+	TotalCount   int64
 }
 
 /*
@@ -41,14 +40,6 @@ func (db MyDB) GetArticlesCount() (count int64, ok bool) {
 	return count, true
 }
 
-// GetArticlesByPage 利用取得 某一頁的文章
-// currentPageIndex 指定要的頁數文章，從1開始
-// onePageSize 一個頁面所呈現的文章個數，Ex: onePageSize=10，回傳的articles數量最多不超過10個
-func (db MyDB) GetArticlePageByIndex(currentPageIndex int, onePageSize int) (page *ArticlePage, ok bool) {
-	page, err := db.ListArticlesByPage(currentPageIndex, onePageSize)
-	return page, err == nil
-}
-
 // ListArticlesByPage returns a stable page of articles and its total count.
 func (db MyDB) ListArticlesByPage(currentPageIndex int, onePageSize int) (*ArticlePage, error) {
 	if onePageSize < 1 || currentPageIndex < 1 {
@@ -76,34 +67,12 @@ func (db MyDB) ListArticlesByPage(currentPageIndex int, onePageSize int) (*Artic
 	if err != nil {
 		return nil, err
 	}
-	allPageCount := int(count) / onePageSize
-	if count%int64(onePageSize) != 0 {
-		allPageCount++
-	}
-	// 產生ArticlePage底部文章列表的連結索引值
-	var anotherPageIndices []int
-
-	// 底部文章連結最小頁數的索引
-	var anotherPageIndexStart int = currentPageIndex - 2
-	if anotherPageIndexStart < 1 {
-		anotherPageIndexStart = 1
-	}
-	// 底部文章連結最大頁數的索引
-	var anotherPageIndexEnd int = currentPageIndex + 2
-	if anotherPageIndexEnd > allPageCount {
-		anotherPageIndexEnd = allPageCount
-	}
-	for i := anotherPageIndexStart; i <= anotherPageIndexEnd; i++ {
-		anotherPageIndices = append(anotherPageIndices, i)
-	}
-
 	// 回傳的文章頁面資料
 	page := &ArticlePage{
-		Articles:           articles,
-		CurrentIndex:       currentPageIndex,
-		AnotherPageIndices: anotherPageIndices,
-		PageSize:           onePageSize,
-		TotalCount:         count,
+		Articles:     articles,
+		CurrentIndex: currentPageIndex,
+		PageSize:     onePageSize,
+		TotalCount:   count,
 	}
 	return page, nil
 }
@@ -148,22 +117,4 @@ func (db MyDB) UpdateArticleOwned(articleID int, userID, title, content string) 
 func (db MyDB) DeleteArticleOwned(articleID int, userID string) (bool, error) {
 	result := db.Where("article_id = ? AND user_id = ?", articleID, userID).Delete(&Article{})
 	return result.RowsAffected > 0, result.Error
-}
-
-/*插入(新增)一個Article*/
-func (db MyDB) InsertArticle(a Article) (ok bool) {
-	_, err := db.CreateArticle(a.UserID, a.Title, a.Content)
-	return err == nil
-}
-
-// 更新一個Article
-func (db MyDB) UpdateArticle(a Article) (ok bool) {
-	ok, err := db.UpdateArticleOwned(a.ArticleID, a.UserID, a.Title, a.Content)
-	return ok && err == nil
-}
-
-// 刪除一個Article
-func (db MyDB) DeleteArticle(articleID int, userID string) (ok bool) {
-	ok, err := db.DeleteArticleOwned(articleID, userID)
-	return ok && err == nil
 }
