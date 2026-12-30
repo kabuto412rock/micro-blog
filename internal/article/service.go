@@ -1,0 +1,117 @@
+// Package article contains the article use cases and their storage boundary.
+package article
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+)
+
+var (
+	ErrInvalid  = errors.New("invalid article")
+	ErrNotFound = errors.New("article not found")
+)
+
+type Article struct {
+	ID         int
+	OwnerID    string
+	Title      string
+	Content    string
+	EditTime   time.Time
+	AuthorName string
+}
+
+type Draft struct {
+	Title   string
+	Content string
+}
+
+type Page struct {
+	Articles   []Article
+	Index      int
+	Size       int
+	TotalCount int64
+}
+
+type Repository interface {
+	List(context.Context, int, int) (Page, error)
+	Get(context.Context, int) (Article, error)
+	Create(context.Context, string, Draft) (Article, error)
+	UpdateOwned(context.Context, int, string, Draft) (Article, bool, error)
+	DeleteOwned(context.Context, int, string) (bool, error)
+}
+
+type Service struct{ repo Repository }
+
+func NewService(repo Repository) *Service { return &Service{repo: repo} }
+
+func (s *Service) List(ctx context.Context, index, size int) (Page, error) {
+	if index < 1 || size < 1 || size > 25 {
+		return Page{}, fmt.Errorf("%w: pageIndex must be positive and pageSize between 1 and 25", ErrInvalid)
+	}
+	return s.repo.List(ctx, index, size)
+}
+
+func (s *Service) Get(ctx context.Context, id int) (Article, error) {
+	if id < 1 {
+		return Article{}, fmt.Errorf("%w: article id must be positive", ErrInvalid)
+	}
+	value, err := s.repo.Get(ctx, id)
+	if errors.Is(err, ErrNotFound) {
+		return Article{}, ErrNotFound
+	}
+	return value, err
+}
+
+func (s *Service) Create(ctx context.Context, ownerID string, draft Draft) (Article, error) {
+	if err := validate(draft); err != nil {
+		return Article{}, err
+	}
+	return s.repo.Create(ctx, ownerID, draft)
+}
+
+func (s *Service) Update(ctx context.Context, id int, ownerID string, draft Draft) (Article, error) {
+	if id < 1 {
+		return Article{}, fmt.Errorf("%w: article id must be positive", ErrInvalid)
+	}
+	if err := validate(draft); err != nil {
+		return Article{}, err
+	}
+	value, found, err := s.repo.UpdateOwned(ctx, id, ownerID, draft)
+	if err != nil {
+		return Article{}, err
+	}
+	if !found {
+		return Article{}, ErrNotFound
+	}
+	return value, nil
+}
+
+func (s *Service) Delete(ctx context.Context, id int, ownerID string) error {
+	if id < 1 {
+		return fmt.Errorf("%w: article id must be positive", ErrInvalid)
+	}
+	found, err := s.repo.DeleteOwned(ctx, id, ownerID)
+	if err != nil {
+		return err
+	}
+	if !found {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func validate(draft Draft) error {
+	if strings.TrimSpace(draft.Title) == "" {
+		return fmt.Errorf("%w: title is required", ErrInvalid)
+	}
+	if len(draft.Title) > 255 {
+		return fmt.Errorf("%w: title must be at most 255 bytes", ErrInvalid)
+	}
+	if strings.TrimSpace(draft.Content) == "" {
+		return fmt.Errorf("%w: content is required", ErrInvalid)
+	}
+	return nil
+}

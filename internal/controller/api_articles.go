@@ -1,15 +1,19 @@
 package controller
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
-	"strconv"
 	"strings"
 
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/danielgtaylor/huma/v2/adapters/humagin"
 	"github.com/gin-gonic/gin"
+	"github.com/kabuto412rock/microblog/internal/article"
+	"github.com/kabuto412rock/microblog/internal/model"
 	"gorm.io/gorm"
 )
 
@@ -40,149 +44,172 @@ func writeAPIError(c *gin.Context, status int, message string) {
 	c.JSON(status, apiErrorResponse{Error: message})
 }
 
-func apiUserID(c *gin.Context) string {
-	userID, _ := c.Get(apiUserContextKey)
-	id, _ := userID.(string)
-	return id
+type apiArticleInput struct {
+	Title   string `json:"title" minLength:"1" maxLength:"255" doc:"Article title (up to 255 bytes)."`
+	Content string `json:"content" minLength:"1" doc:"Article content."`
 }
 
-func (e *Env) apiListArticles(c *gin.Context) {
-	pageIndex := 1
-	pageSize := 5
-	var err error
-	if raw := c.Query("pageIndex"); raw != "" {
-		pageIndex, err = strconv.Atoi(raw)
-		if err != nil || pageIndex < 1 {
-			writeAPIError(c, http.StatusBadRequest, "pageIndex must be a positive integer")
+type apiArticlesPageInput struct {
+	PageIndex int `query:"pageIndex" default:"1" minimum:"1" doc:"Page number, starting at 1."`
+	PageSize  int `query:"pageSize" default:"5" minimum:"1" maximum:"25" doc:"Number of articles per page (1 to 25)."`
+}
+
+type apiArticlesPageBody struct {
+	Articles   []model.ArticleResult `json:"articles"`
+	PageIndex  int                   `json:"pageIndex"`
+	PageSize   int                   `json:"pageSize"`
+	TotalCount int64                 `json:"totalCount"`
+}
+
+type apiArticlesPageOutput struct {
+	Body apiArticlesPageBody
+}
+
+type apiArticleBody struct {
+	Article model.Article `json:"article"`
+}
+
+type apiArticleResultBody struct {
+	Article model.ArticleResult `json:"article"`
+}
+
+type apiArticleOutput struct {
+	Body apiArticleBody
+}
+
+type apiArticleResultOutput struct {
+	Body apiArticleResultBody
+}
+
+type apiSubjectContextKey struct{}
+
+type apiArticleIDInput struct {
+	ID int `path:"id" minimum:"1" doc:"Article ID."`
+}
+
+type apiUpdateArticleInput struct {
+	ID   int `path:"id" minimum:"1" doc:"Article ID."`
+	Body apiArticleInput
+}
+
+type apiMeBody struct {
+	UserID   string `json:"user_id"`
+	UserName string `json:"user_name"`
+}
+
+type apiMeOutput struct {
+	Body apiMeBody
+}
+
+// RegisterHumaArticles mounts the documented, bearer-authenticated article API
+// and the minimal current-user profile endpoint under the supplied API group.
+func (e *Env) RegisterHumaArticles(router *gin.Engine, group *gin.RouterGroup, sessionSecret string) {
+	config := huma.DefaultConfig("Micro Blog API", "1.0.0")
+	config.OpenAPIPath = "/openapi"
+	config.OpenAPI.Servers = []*huma.Server{{URL: group.BasePath()}}
+	config.DocsRenderer = huma.DocsRendererSwaggerUI
+	// Preserve the existing JSON response shapes while publishing schemas in OpenAPI.
+	config.CreateHooks = nil
+	config.OpenAPI.Components.SecuritySchemes = map[string]*huma.SecurityScheme{
+		"bearerAuth": {Type: "http", Scheme: "bearer", BearerFormat: "JWT", Description: "Short-lived access token from POST /api/v1/login or GET /api/v1/token."},
+	}
+	api := humagin.NewWithGroup(router, group, config)
+	api.UseMiddleware(func(ctx huma.Context, next func(huma.Context)) {
+		if len(ctx.Operation().Security) == 0 {
+			next(ctx)
 			return
 		}
-	}
-	if raw := c.Query("pageSize"); raw != "" {
-		pageSize, err = strconv.Atoi(raw)
-		if err != nil || pageSize < 1 || pageSize > 25 {
-			writeAPIError(c, http.StatusBadRequest, "pageSize must be between 1 and 25")
+		ginContext := humagin.Unwrap(ctx)
+		userID, status, message := validateAPIBearer(ginContext.GetHeader("Authorization"), sessionSecret, e.currentAuthVersion)
+		if status != 0 {
+			ginContext.AbortWithStatusJSON(status, gin.H{"error": message})
 			return
 		}
-	}
-	page, err := e.ListArticlesByPage(pageIndex, pageSize)
-	if err != nil {
-		writeAPIError(c, http.StatusInternalServerError, "could not list articles")
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{
-		"articles":   page.Articles,
-		"pageIndex":  page.CurrentIndex,
-		"pageSize":   page.PageSize,
-		"totalCount": page.TotalCount,
+		next(huma.WithValue(ctx, apiSubjectContextKey{}, userID))
+	})
+
+	security := []map[string][]string{{"bearerAuth": {}}}
+	articles := article.NewService(model.NewArticleRepository(e.MyDB))
+	huma.Register(api, huma.Operation{OperationID: "listArticles", Method: http.MethodGet, Path: "/articles", Summary: "List articles", Security: security}, func(ctx context.Context, input *apiArticlesPageInput) (*apiArticlesPageOutput, error) {
+		page, err := articles.List(ctx, input.PageIndex, input.PageSize)
+		if err != nil {
+			return nil, articleAPIError(err, "could not list articles")
+		}
+		return &apiArticlesPageOutput{Body: apiArticlesPageBody{Articles: articleResults(page.Articles), PageIndex: page.Index, PageSize: page.Size, TotalCount: page.TotalCount}}, nil
+	})
+
+	huma.Register(api, huma.Operation{OperationID: "createArticle", Method: http.MethodPost, Path: "/articles", Summary: "Create an article", DefaultStatus: http.StatusCreated, Security: security, MaxBodyBytes: maxAPIRequestBody}, func(ctx context.Context, input *struct{ Body apiArticleInput }) (*apiArticleOutput, error) {
+		created, err := articles.Create(ctx, apiSubject(ctx), article.Draft{Title: input.Body.Title, Content: input.Body.Content})
+		if err != nil {
+			return nil, articleAPIError(err, "could not create article")
+		}
+		return &apiArticleOutput{Body: apiArticleBody{Article: articleModel(created)}}, nil
+	})
+
+	huma.Register(api, huma.Operation{OperationID: "getArticle", Method: http.MethodGet, Path: "/articles/{id}", Summary: "Get an article", Security: security}, func(ctx context.Context, input *apiArticleIDInput) (*apiArticleResultOutput, error) {
+		value, err := articles.Get(ctx, input.ID)
+		if err != nil {
+			return nil, articleAPIError(err, "could not retrieve article")
+		}
+		return &apiArticleResultOutput{Body: apiArticleResultBody{Article: articleResult(value)}}, nil
+	})
+
+	huma.Register(api, huma.Operation{OperationID: "updateArticle", Method: http.MethodPatch, Path: "/articles/{id}", Summary: "Update an owned article", Security: security, MaxBodyBytes: maxAPIRequestBody}, func(ctx context.Context, input *apiUpdateArticleInput) (*apiArticleResultOutput, error) {
+		value, err := articles.Update(ctx, input.ID, apiSubject(ctx), article.Draft{Title: input.Body.Title, Content: input.Body.Content})
+		if err != nil {
+			return nil, articleAPIError(err, "could not update article")
+		}
+		return &apiArticleResultOutput{Body: apiArticleResultBody{Article: articleResult(value)}}, nil
+	})
+
+	huma.Register(api, huma.Operation{OperationID: "deleteArticle", Method: http.MethodDelete, Path: "/articles/{id}", Summary: "Delete an owned article", DefaultStatus: http.StatusNoContent, Security: security}, func(ctx context.Context, input *apiArticleIDInput) (*struct{}, error) {
+		err := articles.Delete(ctx, input.ID, apiSubject(ctx))
+		if err != nil {
+			return nil, articleAPIError(err, "could not delete article")
+		}
+		return nil, nil
+	})
+
+	huma.Register(api, huma.Operation{OperationID: "getCurrentUser", Method: http.MethodGet, Path: "/me", Summary: "Get the current user's public profile", Security: security}, func(ctx context.Context, _ *struct{}) (*apiMeOutput, error) {
+		user, err := e.GetUserByID(apiSubject(ctx))
+		if errors.Is(err, gorm.ErrRecordNotFound) {
+			return nil, huma.NewError(http.StatusUnauthorized, "invalid or revoked access token")
+		}
+		if err != nil {
+			return nil, huma.NewError(http.StatusServiceUnavailable, "authentication is temporarily unavailable")
+		}
+		return &apiMeOutput{Body: apiMeBody{UserID: user.UserID, UserName: user.Name}}, nil
 	})
 }
 
-type apiArticleInput struct {
-	Title   string `json:"title"`
-	Content string `json:"content"`
+func articleAPIError(err error, fallback string) error {
+	switch {
+	case errors.Is(err, article.ErrInvalid):
+		return huma.NewError(http.StatusBadRequest, strings.TrimPrefix(err.Error(), article.ErrInvalid.Error()+": "))
+	case errors.Is(err, article.ErrNotFound):
+		return huma.NewError(http.StatusNotFound, "article not found")
+	default:
+		return huma.NewError(http.StatusInternalServerError, fallback)
+	}
 }
 
-func (input apiArticleInput) validate() error {
-	if strings.TrimSpace(input.Title) == "" {
-		return fmt.Errorf("title is required")
-	}
-	if strings.TrimSpace(input.Content) == "" {
-		return fmt.Errorf("content is required")
-	}
-	if len(input.Title) > 255 {
-		return fmt.Errorf("title must be at most 255 bytes")
-	}
-	return nil
+func apiSubject(ctx context.Context) string {
+	userID, _ := ctx.Value(apiSubjectContextKey{}).(string)
+	return userID
 }
 
-func (e *Env) apiCreateArticle(c *gin.Context) {
-	var input apiArticleInput
-	if err := bindAPIJSON(c, &input); err != nil {
-		writeAPIError(c, http.StatusBadRequest, "invalid JSON request")
-		return
-	}
-	if err := input.validate(); err != nil {
-		writeAPIError(c, http.StatusBadRequest, err.Error())
-		return
-	}
-	article, err := e.CreateArticle(apiUserID(c), input.Title, input.Content)
-	if err != nil {
-		writeAPIError(c, http.StatusInternalServerError, "could not create article")
-		return
-	}
-	c.JSON(http.StatusCreated, gin.H{"article": article})
+func articleModel(value article.Article) model.Article {
+	return model.Article{ArticleID: value.ID, UserID: value.OwnerID, Title: value.Title, Content: value.Content, EditTime: value.EditTime}
 }
 
-func (e *Env) apiGetArticle(c *gin.Context) {
-	articleID, ok := parseArticleID(c)
-	if !ok {
-		return
-	}
-	article, err := e.GetArticleByID(articleID)
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		writeAPIError(c, http.StatusNotFound, "article not found")
-		return
-	}
-	if err != nil {
-		writeAPIError(c, http.StatusInternalServerError, "could not retrieve article")
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"article": article})
+func articleResult(value article.Article) model.ArticleResult {
+	return model.ArticleResult{ArticleID: value.ID, UserID: value.OwnerID, Title: value.Title, Content: value.Content, EditTime: value.EditTime, UserName: value.AuthorName}
 }
 
-func (e *Env) apiUpdateArticle(c *gin.Context) {
-	articleID, ok := parseArticleID(c)
-	if !ok {
-		return
+func articleResults(values []article.Article) []model.ArticleResult {
+	result := make([]model.ArticleResult, 0, len(values))
+	for _, value := range values {
+		result = append(result, articleResult(value))
 	}
-	var input apiArticleInput
-	if err := bindAPIJSON(c, &input); err != nil {
-		writeAPIError(c, http.StatusBadRequest, "invalid JSON request")
-		return
-	}
-	if err := input.validate(); err != nil {
-		writeAPIError(c, http.StatusBadRequest, err.Error())
-		return
-	}
-	updated, err := e.UpdateArticleOwned(articleID, apiUserID(c), input.Title, input.Content)
-	if err != nil {
-		writeAPIError(c, http.StatusInternalServerError, "could not update article")
-		return
-	}
-	if !updated {
-		writeAPIError(c, http.StatusNotFound, "article not found")
-		return
-	}
-	article, err := e.GetArticleByID(articleID)
-	if err != nil {
-		writeAPIError(c, http.StatusInternalServerError, "could not retrieve article")
-		return
-	}
-	c.JSON(http.StatusOK, gin.H{"article": article})
-}
-
-func (e *Env) apiDeleteArticle(c *gin.Context) {
-	articleID, ok := parseArticleID(c)
-	if !ok {
-		return
-	}
-	deleted, err := e.DeleteArticleOwned(articleID, apiUserID(c))
-	if err != nil {
-		writeAPIError(c, http.StatusInternalServerError, "could not delete article")
-		return
-	}
-	if !deleted {
-		writeAPIError(c, http.StatusNotFound, "article not found")
-		return
-	}
-	c.Status(http.StatusNoContent)
-}
-
-func parseArticleID(c *gin.Context) (int, bool) {
-	articleID, err := strconv.Atoi(c.Param("id"))
-	if err != nil || articleID < 1 {
-		writeAPIError(c, http.StatusBadRequest, "article id must be a positive integer")
-		return 0, false
-	}
-	return articleID, true
+	return result
 }

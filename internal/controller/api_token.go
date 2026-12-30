@@ -88,14 +88,6 @@ func parseAPIToken(sessionSecret, tokenString string, now time.Time) (apiTokenCl
 func (e *Env) RegisterAPI(router *gin.RouterGroup, session gin.HandlerFunc, sessionSecret string) {
 	router.POST("/login", e.apiLogin(sessionSecret))
 	router.GET("/token", session, e.apiSessionToken(sessionSecret))
-
-	protected := router.Group("")
-	protected.Use(apiBearerAuth(sessionSecret, e.currentAuthVersion))
-	protected.GET("/articles", e.apiListArticles)
-	protected.POST("/articles", e.apiCreateArticle)
-	protected.GET("/articles/:id", e.apiGetArticle)
-	protected.PATCH("/articles/:id", e.apiUpdateArticle)
-	protected.DELETE("/articles/:id", e.apiDeleteArticle)
 }
 
 func (e *Env) apiLogin(sessionSecret string) gin.HandlerFunc {
@@ -155,32 +147,36 @@ func writeAPIToken(c *gin.Context, sessionSecret, userID string, authVersion int
 
 func apiBearerAuth(sessionSecret string, currentAuthVersion func(string) (int64, error)) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		parts := strings.Fields(c.GetHeader("Authorization"))
-		if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
-			writeAPIError(c, http.StatusUnauthorized, "bearer token required")
+		userID, status, message := validateAPIBearer(c.GetHeader("Authorization"), sessionSecret, currentAuthVersion)
+		if status != 0 {
+			writeAPIError(c, status, message)
 			return
 		}
-		claims, err := parseAPIToken(sessionSecret, parts[1], time.Now())
-		if err != nil {
-			writeAPIError(c, http.StatusUnauthorized, "invalid or expired access token")
-			return
-		}
-		currentVersion, err := currentAuthVersion(claims.Subject)
-		if err != nil {
-			if !errors.Is(err, gorm.ErrRecordNotFound) {
-				writeAPIError(c, http.StatusServiceUnavailable, "authentication is temporarily unavailable")
-				return
-			}
-			writeAPIError(c, http.StatusUnauthorized, "invalid or revoked access token")
-			return
-		}
-		if claims.AuthVersion != currentVersion {
-			writeAPIError(c, http.StatusUnauthorized, "invalid or revoked access token")
-			return
-		}
-		c.Set(apiUserContextKey, claims.Subject)
+		c.Set(apiUserContextKey, userID)
 		c.Next()
 	}
+}
+
+func validateAPIBearer(authorization, sessionSecret string, currentAuthVersion func(string) (int64, error)) (string, int, string) {
+	parts := strings.Fields(authorization)
+	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
+		return "", http.StatusUnauthorized, "bearer token required"
+	}
+	claims, err := parseAPIToken(sessionSecret, parts[1], time.Now())
+	if err != nil {
+		return "", http.StatusUnauthorized, "invalid or expired access token"
+	}
+	currentVersion, err := currentAuthVersion(claims.Subject)
+	if err != nil {
+		if !errors.Is(err, gorm.ErrRecordNotFound) {
+			return "", http.StatusServiceUnavailable, "authentication is temporarily unavailable"
+		}
+		return "", http.StatusUnauthorized, "invalid or revoked access token"
+	}
+	if claims.AuthVersion != currentVersion {
+		return "", http.StatusUnauthorized, "invalid or revoked access token"
+	}
+	return claims.Subject, 0, ""
 }
 
 func sessionsUserID(c *gin.Context) (string, int64, bool) {
