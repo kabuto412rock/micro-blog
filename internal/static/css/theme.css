@@ -120,9 +120,22 @@ a {
     color: var(--green);
 }
 
+.logout-form {
+    margin: 0;
+}
+
 .logout-link {
     padding: 8px 0 8px 22px;
+    border: 0;
     border-left: 1px solid var(--line);
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.logout-link:disabled {
+    cursor: wait;
 }
 
 .content {

@@ -20,7 +20,10 @@
         <nav class="account-nav" aria-label="帳號">
             <span class="account-name">{{.username}}</span>
             <a class="account-link" href="/account/email">電子郵件設定</a>
-            <a class="logout-link" href="/logout">登出</a>
+            <form class="logout-form" method="post" action="/logout">
+                <input type="hidden" name="_csrf" value="{{.csrfToken}}">
+                <button class="logout-link" type="submit">登出</button>
+            </form>
         </nav>
         {{end}}
     </header>

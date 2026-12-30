@@ -7,7 +7,7 @@
 1. 文章列表與分頁。Vue 與 TypeScript 文章頁透過 Huma REST API 查詢、新增、編輯和刪除文章。
 2. 網頁登入和登出使用 Cookie session，REST API 使用短效 JWT。
 3. 新帳號須完成電子郵件驗證。舊帳號可登入綁定信箱，並用已驗證的信箱重設密碼。
-4. 密碼以 bcrypt 雜湊後儲存，網頁表單保留 CSRF 驗證。
+4. 密碼以 bcrypt 雜湊後儲存，網頁表單與登出(`POST /logout`)都須通過 CSRF 驗證。
 
 ## 開發環境要求
 - 安裝[Docker Desktop](https://www.docker.com/products/docker-desktop/)
@@ -80,6 +80,7 @@ Dev Container 提供 Node.js 24。已有容器可執行 **Dev Containers: Rebuil
 | `POST /register` | 註冊並寄送驗證信。JSON 欄位為 `userID`、`username`、`email`、`password`。 |
 | `POST /login` | 使用 `userID` 和 `password` 取得 JWT。 |
 | `GET /token` | 用網頁登入的 Cookie session 取得 JWT。 |
+| `GET /csrf-token` | 取得目前 session 的 CSRF token，供網頁送出 `POST /logout` 時放在 `_csrf` 欄位。不需要 JWT。 |
 | `GET /me` | 取得登入者的帳號名稱和顯示名稱。 |
 | `GET /articles?pageIndex=1&pageSize=5` | 取得分頁文章列表。 |
 | `GET /articles/:id` | 取得單篇文章。 |

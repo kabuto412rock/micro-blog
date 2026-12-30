@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from "vue";
+import { computed, nextTick, onMounted, reactive, ref } from "vue";
 import {
   ApiError,
   createArticle,
   deleteArticle,
   getArticles,
+  getCSRFToken,
   getProfile,
   updateArticle,
   type Article,
@@ -19,6 +20,9 @@ const user = ref<UserProfile>();
 const loading = ref(true);
 const saving = ref(false);
 const deleting = ref(false);
+const loggingOut = ref(false);
+const csrfToken = ref("");
+const logoutForm = ref<HTMLFormElement>();
 const notice = ref("");
 const error = ref("");
 const editingId = ref<number>();
@@ -167,6 +171,24 @@ async function confirmDelete(): Promise<void> {
   }
 }
 
+// 送出前才取得 token，確保它符合目前的 session
+async function logout(): Promise<void> {
+  if (loggingOut.value) return;
+
+  loggingOut.value = true;
+  notice.value = "";
+  error.value = "";
+  try {
+    csrfToken.value = await getCSRFToken();
+    await nextTick();
+    logoutForm.value?.submit();
+  } catch (cause) {
+    error.value = messageFor(cause, "無法登出，請稍後再試。");
+  } finally {
+    loggingOut.value = false;
+  }
+}
+
 function formatDate(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
@@ -188,7 +210,10 @@ function formatDate(value: string): string {
       <nav class="account-nav" aria-label="帳號">
         <span v-if="user" class="account-name">{{ user.user_name }}</span>
         <a class="account-link" href="/account/email">電子郵件設定</a>
-        <a class="logout-link" href="/logout">登出</a>
+        <form ref="logoutForm" class="logout-form" method="post" action="/logout" @submit.prevent="logout">
+          <input type="hidden" name="_csrf" :value="csrfToken" />
+          <button class="logout-link" type="submit" :disabled="loggingOut">登出</button>
+        </form>
       </nav>
     </header>
 

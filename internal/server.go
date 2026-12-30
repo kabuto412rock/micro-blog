@@ -44,6 +44,8 @@ func NewServer(config *config.Config, env *controller.Env) *Server {
 	))
 	web.GET("/", env.Index)
 	web.POST("/login", env.Login)
+	web.POST("/logout", env.Logout)
+	web.GET("/api/v1/csrf-token", env.CSRFToken)
 	web.GET("/register", env.RegisterGET)
 	web.POST("/register", env.RegisterPOST)
 	web.GET("/verify-email", env.VerifyEmailGET)
@@ -61,7 +63,6 @@ func NewServer(config *config.Config, env *controller.Env) *Server {
 	r.Static("/assets/", "frontend/dist/assets/")
 
 	protected := web.Group("", env.AuthRequired)
-	protected.GET("/logout", env.Logout)
 	protected.GET("/list", articleWorkspace(env.ArticleList))
 	protected.GET("/account/email", env.AccountEmailGET)
 	protected.POST("/account/email", env.AccountEmailPOST)

@@ -141,6 +141,12 @@ async function json<T>(path: string, options: RequestInit = {}, authenticated = 
   return (await response.json()) as T;
 }
 
+export async function getCSRFToken(): Promise<string> {
+  const body = await json<{ csrf_token?: string }>("/api/v1/csrf-token", {}, false);
+  if (!body.csrf_token) throw new ApiError("目前無法登出，請稍後再試。", 200);
+  return body.csrf_token;
+}
+
 export function getProfile(): Promise<UserProfile> {
   return json<UserProfile>("/api/v1/me");
 }
