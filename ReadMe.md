@@ -4,10 +4,10 @@
 
 ## 功能實現
 
-1. 文章列表與分頁，透過 REST API 新增、編輯和刪除文章。網頁使用 Fetch 更新列表。
+1. 文章列表與分頁。Vue 與 TypeScript 文章頁透過 Huma REST API 查詢、新增、編輯和刪除文章。
 2. 網頁登入和登出使用 Cookie session，REST API 使用短效 JWT。
 3. 新帳號須完成電子郵件驗證。舊帳號可登入綁定信箱，並用已驗證的信箱重設密碼。
-4. 密碼以 bcrypt 雜湊後儲存，網頁表單保留 CSRF 驗證。
+4. 密碼以 bcrypt 雜湊後儲存，網頁表單與登出(`POST /logout`)都須通過 CSRF 驗證。
 
 ## 開發環境要求
 - 安裝[Docker Desktop](https://www.docker.com/products/docker-desktop/)
@@ -38,11 +38,23 @@
 3. 上述內容成功後進到容器，執行以下指令
     ```bash
     cd micro-blog  # 進到專案資料夾
+    make frontend # 安裝鎖定版本的依賴並建置 Vue 文章頁
     make dev # 將程式碼編譯成執行檔並執行Server :8080，當程式碼變動則重新編藝並執行
     make build # 單純在bin/編譯成執行檔
     ```
 > 欲修改Server和DB的一般設定，請查看[config.yaml](./config.yaml)；密碼與金鑰只從環境變數讀取  
 > 已改為使用VSCode的 devcontainer容器啟動
+
+## 前後端架構
+
+- `frontend/` 是獨立的 Vue、TypeScript、Vite 前端，文章頁只透過 JSON API 讀寫資料。
+- Go 後端使用 Huma 定義文章和登入者資料的 API，並沿用 Gin 路由提供登入、註冊、郵件驗證與密碼重設頁面。登入、註冊及交換 JWT 的 JSON 路由仍使用既有 URL。
+- `internal/article/` 定義文章用例和儲存介面。Huma 負責請求、回應與 OpenAPI，MySQL 透過 GORM 實作該介面。文章用例可以用 `go test ./internal/article` 獨立測試。
+- `make frontend` 把前端輸出到 `frontend/dist/`。Go 從同一個來源提供 `/list` 和前端靜態檔，登入後會直接進入新版文章頁。尚未建置前端時，`/list` 仍可使用原有的 Go 模板。
+
+Dev Container 提供 Node.js 24。已有容器可執行 **Dev Containers: Rebuild Container** 加入 Node，也可以在已安裝 Node.js 的 WSL 主機執行 `make frontend`。要開發前端時，先保持 `make dev` 執行，再執行 `npm --prefix frontend run dev`，並開啟 [Vite 文章頁](http://localhost:5173/studio/)。Vite 將 API 與帳號頁請求轉送到 Go。
+
+修改後可在 Dev Container 執行 `go test ./...`，以及 `npm --prefix frontend run build` 檢查前端型別和建置。
 
 ## 註冊與驗證
 
@@ -61,11 +73,15 @@
 
 下列路徑都以 `/api/v1` 開頭。登入或交換 JWT 後，對文章端點送出 `Authorization: Bearer <access_token>`。
 
+文章 API 的合約與互動文件可在 [OpenAPI JSON](http://localhost:8080/api/v1/openapi.json) 和 [API 文件](http://localhost:8080/api/v1/docs) 查看。
+
 | 方法及路徑 | 用途 |
 | --- | --- |
 | `POST /register` | 註冊並寄送驗證信。JSON 欄位為 `userID`、`username`、`email`、`password`。 |
 | `POST /login` | 使用 `userID` 和 `password` 取得 JWT。 |
 | `GET /token` | 用網頁登入的 Cookie session 取得 JWT。 |
+| `GET /csrf-token` | 取得目前 session 的 CSRF token，供網頁送出 `POST /logout` 時放在 `_csrf` 欄位。不需要 JWT。 |
+| `GET /me` | 取得登入者的帳號名稱和顯示名稱。 |
 | `GET /articles?pageIndex=1&pageSize=5` | 取得分頁文章列表。 |
 | `GET /articles/:id` | 取得單篇文章。 |
 | `POST /articles` | 新增文章。JSON 欄位為 `title`、`content`。 |

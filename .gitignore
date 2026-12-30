@@ -7,6 +7,9 @@ bin
 # Air 的本機暫存檔與建置日誌
 /tmp/
 
+/frontend/node_modules/
+/frontend/dist/
+
 # 本機環境變數(含密碼與金鑰)，請勿加入 git；範本見 .devcontainer/.env.example
 .env
 .devcontainer/.env

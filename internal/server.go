@@ -3,6 +3,7 @@ package internal
 import (
 	"fmt"
 	"log"
+	"os"
 
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-contrib/sessions/cookie"
@@ -29,6 +30,7 @@ func NewServer(config *config.Config, env *controller.Env) *Server {
 	api := r.Group("/api/v1")
 	api.POST("/register", env.RegisterUserAPI)
 	env.RegisterAPI(api, session, config.Security.SessionSecret)
+	env.RegisterHumaArticles(r, api, config.Security.SessionSecret)
 
 	// 使用CSRF驗證的中介層
 	web := r.Group("", session, csrf.Middleware(
@@ -42,6 +44,8 @@ func NewServer(config *config.Config, env *controller.Env) *Server {
 	))
 	web.GET("/", env.Index)
 	web.POST("/login", env.Login)
+	web.POST("/logout", env.Logout)
+	web.GET("/api/v1/csrf-token", env.CSRFToken)
 	web.GET("/register", env.RegisterGET)
 	web.POST("/register", env.RegisterPOST)
 	web.GET("/verify-email", env.VerifyEmailGET)
@@ -56,10 +60,10 @@ func NewServer(config *config.Config, env *controller.Env) *Server {
 	r.Static("/js/", "internal/static/js/")
 	r.Static("/css/", "internal/static/css/")
 	r.Static("/img/", "internal/static/img/")
+	r.Static("/assets/", "frontend/dist/assets/")
 
 	protected := web.Group("", env.AuthRequired)
-	protected.GET("/logout", env.Logout)
-	protected.GET("/list", env.ArticleList)
+	protected.GET("/list", articleWorkspace(env.ArticleList))
 	protected.GET("/account/email", env.AccountEmailGET)
 	protected.POST("/account/email", env.AccountEmailPOST)
 	protected.POST("/create", env.ArticleCreate)
@@ -68,6 +72,18 @@ func NewServer(config *config.Config, env *controller.Env) *Server {
 	return &Server{
 		config: config,
 		engine: r,
+	}
+}
+
+func articleWorkspace(legacy gin.HandlerFunc) gin.HandlerFunc {
+	const index = "frontend/dist/index.html"
+	return func(c *gin.Context) {
+		if info, err := os.Stat(index); err == nil && info.Mode().IsRegular() {
+			c.Header("Cache-Control", "no-cache")
+			c.File(index)
+			return
+		}
+		legacy(c)
 	}
 }
 

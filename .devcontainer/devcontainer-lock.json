@@ -1,0 +1,14 @@
+{
+  "features": {
+    "ghcr.io/devcontainers/features/node:2.1.2": {
+      "version": "2.1.2",
+      "resolved": "ghcr.io/devcontainers/features/node@sha256:20ac718cc67e7999a9d3fbb8387f1a3a5d53ecbd41fe7c075ebadb8e9b431b17",
+      "integrity": "sha256:20ac718cc67e7999a9d3fbb8387f1a3a5d53ecbd41fe7c075ebadb8e9b431b17"
+    },
+    "ghcr.io/kabuto412rock/devcontainer-remote-features/codex-remote:0": {
+      "version": "0.4.0",
+      "resolved": "ghcr.io/kabuto412rock/devcontainer-remote-features/codex-remote@sha256:56cd0d467f94411e61d511d644278220035c3a7676885fdecfa28e0db74581b6",
+      "integrity": "sha256:56cd0d467f94411e61d511d644278220035c3a7676885fdecfa28e0db74581b6"
+    }
+  }
+}

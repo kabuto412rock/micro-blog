@@ -1,0 +1,350 @@
+:root {
+    color: #272b27;
+    background: #f5f4f0;
+    font-family: system-ui, "Noto Sans TC", "Microsoft JhengHei", "PingFang TC", sans-serif;
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    font-weight: 400;
+    --page: #f5f4f0;
+    --paper: #fffefa;
+    --paper-dim: #faf9f5;
+    --ink: #272b27;
+    --ink-soft: #687068;
+    --ink-faint: #656d65;
+    --line: #e8e7e0;
+    --green: #365d49;
+    --green-hover: #294936;
+    --green-soft: #e9efe8;
+    --red: #a9534b;
+    --red-soft: #f7edeb;
+    --radius: 12px;
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+
+html {
+    min-width: 320px;
+    min-height: 100%;
+    scroll-behavior: smooth;
+}
+
+body {
+    min-width: 320px;
+    min-height: 100vh;
+    margin: 0;
+    color: var(--ink);
+    background: radial-gradient(ellipse 900px 400px at 86% 0, rgba(226, 224, 209, 0.26), transparent 76%), var(--page);
+}
+
+button,
+input,
+textarea {
+    font: inherit;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+    outline: 3px solid rgba(54, 93, 73, 0.3);
+    outline-offset: 3px;
+}
+
+a {
+    color: inherit;
+}
+
+.topbar {
+    height: 68px;
+    padding: 0 clamp(22px, calc((100vw - 1220px) / 2), 76px);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-bottom: 1px solid rgba(222, 222, 213, 0.78);
+    background: rgba(252, 251, 247, 0.76);
+}
+
+.brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--ink);
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.035em;
+    text-decoration: none;
+}
+
+.brand-mark {
+    width: 27px;
+    height: 27px;
+    display: grid;
+    place-items: center;
+    border: 1.5px solid var(--green);
+    border-radius: 8px;
+    color: var(--green);
+    font-family: Georgia, serif;
+    font-size: 16px;
+    font-style: italic;
+    line-height: 1;
+}
+
+.account-nav {
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    color: var(--ink-soft);
+    font-size: 12px;
+    font-weight: 500;
+}
+
+.account-name {
+    color: var(--ink);
+    font-weight: 600;
+}
+
+.account-link,
+.logout-link {
+    text-decoration: none;
+    transition: color 140ms ease;
+}
+
+.account-link:hover,
+.logout-link:hover {
+    color: var(--green);
+}
+
+.logout-form {
+    margin: 0;
+}
+
+.logout-link {
+    padding: 8px 0 8px 22px;
+    border: 0;
+    border-left: 1px solid var(--line);
+    background: none;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.logout-link:disabled {
+    cursor: wait;
+}
+
+.content {
+    width: min(960px, calc(100% - 48px));
+    margin: 0 auto;
+    padding: 48px 0 72px;
+}
+
+.auth-panel {
+    width: min(100%, 430px);
+    margin: clamp(20px, 5vh, 54px) auto;
+    padding: clamp(24px, 5vw, 36px);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--paper);
+    box-shadow: 0 12px 35px rgba(50, 55, 45, 0.045);
+}
+
+.auth-panel h1,
+.account-email-page h1,
+.account-email-verify-page h1 {
+    margin: 0 0 10px;
+    color: var(--ink);
+    font-size: clamp(24px, 4vw, 29px);
+    font-weight: 600;
+    letter-spacing: -0.05em;
+}
+
+.auth-intro {
+    margin: 0 0 25px;
+    color: var(--ink-soft);
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+.auth-panel form,
+.account-email-page form {
+    display: grid;
+    gap: 14px;
+}
+
+.auth-panel label,
+.account-email-page label {
+    margin-bottom: -9px;
+    color: var(--ink-soft);
+    font-size: 12px;
+    font-weight: 600;
+}
+
+.auth-panel input,
+.account-email-page input {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 12px;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    color: var(--ink);
+    background: var(--paper-dim);
+}
+
+.auth-panel input:focus,
+.account-email-page input:focus {
+    border-color: #91a793;
+    background: #fff;
+}
+
+.auth-panel button,
+.auth-panel .pure-button,
+.account-email-page button,
+.account-email-verify-page button,
+.auth-panel input[type="submit"] {
+    min-height: 42px;
+    padding: 0 16px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    color: #fffefa;
+    background: var(--green);
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.auth-panel button:hover,
+.auth-panel .pure-button:hover,
+.account-email-page button:hover,
+.account-email-verify-page button:hover {
+    background: var(--green-hover);
+}
+
+.auth-panel a:not(.pure-button),
+.account-email-page a:not(.pure-button),
+.account-email-verify-page a:not(.pure-button) {
+    color: var(--green);
+    font-size: 12px;
+    text-decoration-color: rgba(54, 93, 73, 0.35);
+    text-underline-offset: 3px;
+}
+
+.auth-links {
+    margin-top: 19px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 10px 18px;
+}
+
+.auth-panel [role="alert"],
+.form-error {
+    padding: 10px 12px;
+    border-radius: 7px;
+    color: #742421;
+    background: var(--red-soft);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.auth-panel [role="status"],
+.form-notice {
+    padding: 10px 12px;
+    border-radius: 7px;
+    color: #184b2b;
+    background: var(--green-soft);
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+.account-email-page,
+.account-email-verify-page {
+    max-width: 560px;
+    padding: clamp(24px, 5vw, 36px);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--paper);
+}
+
+.account-email-page p,
+.account-email-verify-page p,
+.auth-panel > p {
+    color: var(--ink-soft);
+    font-size: 13px;
+    line-height: 1.7;
+}
+
+.account-email-page .pure-button,
+.account-email-verify-page .pure-button,
+.auth-panel .pure-button:not(.pure-button-primary) {
+    border: 1px solid var(--line);
+    color: var(--green);
+    background: var(--paper-dim);
+}
+
+.account-email-page .pure-button:hover,
+.account-email-verify-page .pure-button:hover,
+.auth-panel .pure-button:not(.pure-button-primary):hover {
+    background: var(--green-soft);
+}
+
+@media (max-width: 740px) {
+    .topbar {
+        height: 60px;
+        padding-right: 20px;
+        padding-left: 20px;
+    }
+
+    .account-nav {
+        gap: 16px;
+        font-size: 11px;
+    }
+
+    .logout-link {
+        padding-left: 14px;
+    }
+
+    .content {
+        width: min(100% - 32px, 600px);
+        padding-top: 28px;
+        padding-bottom: 45px;
+    }
+}
+
+@media (max-width: 410px) {
+    .account-nav {
+        gap: 12px;
+        font-size: 10px;
+    }
+
+    .account-link,
+    .account-name {
+        max-width: 68px;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+    }
+
+    .brand {
+        gap: 7px;
+        font-size: 14px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        scroll-behavior: auto !important;
+        transition-duration: 0.01ms !important;
+    }
+}

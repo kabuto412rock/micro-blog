@@ -77,7 +77,12 @@ air:
 # run air
 .PHONY: dev
 dev: air
-	GOFLAGS="$${GOFLAGS:+$$GOFLAGS }-buildvcs=false" "$(AIR_BIN)" --build.cmd "make build" --build.entrypoint "${BIN_DIR}/${EXECUTABLE}"
+	GOFLAGS="$${GOFLAGS:+$$GOFLAGS }-buildvcs=false" "$(AIR_BIN)" --build.cmd "make build" --build.entrypoint "${BIN_DIR}/${EXECUTABLE}" --build.exclude_dir "assets,tmp,vendor,testdata,frontend,bin"
+
+.PHONY: frontend
+frontend:
+	npm --prefix frontend ci
+	npm --prefix frontend run build
 
 # air --build.cmd "make build" --build.bin "bin/api-service" -build.exclude_dir=docs -build.exclude_file=wire_gen.go
 
