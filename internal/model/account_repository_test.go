@@ -16,7 +16,7 @@ func TestAccountErrorTranslatesDatabaseErrors(t *testing.T) {
 	for _, test := range []struct{ err, want error }{
 		{nil, nil},
 		{gorm.ErrRecordNotFound, account.ErrNotFound},
-		{fmt.Errorf("insert: %w", &mysqlDriver.MySQLError{Number: 1062}), account.ErrDuplicate},
+		{fmt.Errorf("insert: %w", gorm.ErrDuplicatedKey), account.ErrDuplicate},
 		{other, other},
 	} {
 		if got := accountError(test.err); !errors.Is(got, test.want) {

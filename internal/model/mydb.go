@@ -2,10 +2,14 @@ package model
 
 import (
 	"fmt"
+	"log"
+	"os"
+	"time"
 
 	cfg "github.com/kabuto412rock/microblog/internal/config"
 	"gorm.io/driver/mysql"
 	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
 
 	// Mysql的Driver
 	_ "github.com/go-sql-driver/mysql"
@@ -26,7 +30,7 @@ func New(config *cfg.Config) (*MyDB, error) {
 		dbConfig.DBName)
 
 	// 連接本地的MySQL資料庫
-	db, err := gorm.Open(mysql.Open(dataSourceName), &gorm.Config{})
+	db, err := gorm.Open(mysql.Open(dataSourceName), gormConfig(log.New(os.Stdout, "\r\n", log.LstdFlags)))
 	if err != nil {
 		return nil, fmt.Errorf("failed to connect database: %w", err)
 	}
@@ -36,4 +40,19 @@ func New(config *cfg.Config) (*MyDB, error) {
 		return nil, fmt.Errorf("failed to migrate database: %w", err)
 	}
 	return &MyDB{db}, nil
+}
+
+// gormConfig 沿用 GORM 預設的記錄方式，但不記錄實際的值，避免密碼雜湊、token 雜湊和信箱外洩
+func gormConfig(output logger.Writer) *gorm.Config {
+	return &gorm.Config{
+		Logger: logger.New(output, logger.Config{
+			SlowThreshold: 200 * time.Millisecond,
+			LogLevel:      logger.Warn,
+			Colorful:      true,
+			// SQL 只顯示 ? 佔位符
+			ParameterizedQueries: true,
+		}),
+		// MySQL 的重複鍵訊息含有重複的值，轉成 gorm.ErrDuplicatedKey 後才記錄
+		TranslateError: true,
+	}
 }

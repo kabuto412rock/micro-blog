@@ -5,12 +5,9 @@ import (
 	"errors"
 	"time"
 
-	mysqlDriver "github.com/go-sql-driver/mysql"
 	"github.com/kabuto412rock/microblog/internal/account"
 	"gorm.io/gorm"
 )
-
-const mysqlDuplicateEntry = 1062
 
 // AccountRepository adapts the users table to the account use-case boundary.
 type AccountRepository struct{ db *MyDB }
@@ -21,11 +18,10 @@ func NewAccountRepository(db *MyDB) *AccountRepository {
 
 // accountError 將資料庫錯誤轉成帳號用例認得的錯誤
 func accountError(err error) error {
-	var mysqlErr *mysqlDriver.MySQLError
 	switch {
 	case errors.Is(err, gorm.ErrRecordNotFound):
 		return account.ErrNotFound
-	case errors.As(err, &mysqlErr) && mysqlErr.Number == mysqlDuplicateEntry:
+	case errors.Is(err, gorm.ErrDuplicatedKey):
 		return account.ErrDuplicate
 	default:
 		return err
