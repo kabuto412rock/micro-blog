@@ -7,7 +7,6 @@ import (
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
 	"github.com/kabuto412rock/microblog/internal/article"
-	"github.com/kabuto412rock/microblog/internal/model"
 	csrf "github.com/utrack/gin-csrf"
 )
 
@@ -18,7 +17,7 @@ const (
 
 // articleListPage 是 articleList.html 需要的資料
 type articleListPage struct {
-	Articles           []model.ArticleResult
+	Articles           []ArticleResult
 	CurrentIndex       int
 	AnotherPageIndices []int
 	PageSize           int

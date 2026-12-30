@@ -8,8 +8,12 @@ package main
 
 import (
 	"github.com/kabuto412rock/microblog/internal"
+	"github.com/kabuto412rock/microblog/internal/account"
+	"github.com/kabuto412rock/microblog/internal/article"
 	"github.com/kabuto412rock/microblog/internal/config"
 	"github.com/kabuto412rock/microblog/internal/controller"
+	"github.com/kabuto412rock/microblog/internal/mailer"
+	"github.com/kabuto412rock/microblog/internal/model"
 )
 
 // Injectors from wire.go:
@@ -19,10 +23,23 @@ func InitalizeServer() (*internal.Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	env, err := controller.NewEnv(configConfig)
+	myDB, err := model.New(configConfig)
 	if err != nil {
 		return nil, err
 	}
+	articleRepository := model.NewArticleRepository(myDB)
+	service := article.NewService(articleRepository)
+	accountRepository := model.NewAccountRepository(myDB)
+	smtp, err := mailer.NewSMTP(configConfig)
+	if err != nil {
+		return nil, err
+	}
+	options := accountOptions(configConfig)
+	accountService, err := account.NewService(accountRepository, smtp, options)
+	if err != nil {
+		return nil, err
+	}
+	env := controller.NewEnv(configConfig, service, accountService)
 	server := internal.NewServer(configConfig, env)
 	return server, nil
 }

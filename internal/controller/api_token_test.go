@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"context"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -9,7 +10,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
-	"gorm.io/gorm"
+	"github.com/kabuto412rock/microblog/internal/account"
 )
 
 func TestIssueAndParseAPIToken(t *testing.T) {
@@ -68,7 +69,7 @@ func TestParseAPITokenRejectsInvalidTokens(t *testing.T) {
 func TestAPIBearerAuthRejectsMissingAndMalformedAuthorization(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
-	router.GET("/articles", apiBearerAuth("session secret", func(string) (int64, error) { return 0, nil }), func(c *gin.Context) {
+	router.GET("/articles", apiBearerAuth("session secret", func(context.Context, string) (int64, error) { return 0, nil }), func(c *gin.Context) {
 		c.Status(http.StatusNoContent)
 	})
 
@@ -92,13 +93,13 @@ func TestAPIBearerAuthRejectsRevokedAndMissingUsers(t *testing.T) {
 	}
 	for _, test := range []struct {
 		name       string
-		lookup     func(string) (int64, error)
+		lookup     func(context.Context, string) (int64, error)
 		wantStatus int
 	}{
-		{name: "revoked version", lookup: func(string) (int64, error) { return 3, nil }, wantStatus: http.StatusUnauthorized},
-		{name: "missing user", lookup: func(string) (int64, error) { return 0, gorm.ErrRecordNotFound }, wantStatus: http.StatusUnauthorized},
-		{name: "database unavailable", lookup: func(string) (int64, error) { return 0, errors.New("database unavailable") }, wantStatus: http.StatusServiceUnavailable},
-		{name: "current version", lookup: func(string) (int64, error) { return 2, nil }, wantStatus: http.StatusNoContent},
+		{name: "revoked version", lookup: func(context.Context, string) (int64, error) { return 3, nil }, wantStatus: http.StatusUnauthorized},
+		{name: "missing user", lookup: func(context.Context, string) (int64, error) { return 0, account.ErrNotFound }, wantStatus: http.StatusUnauthorized},
+		{name: "database unavailable", lookup: func(context.Context, string) (int64, error) { return 0, errors.New("database unavailable") }, wantStatus: http.StatusServiceUnavailable},
+		{name: "current version", lookup: func(context.Context, string) (int64, error) { return 2, nil }, wantStatus: http.StatusNoContent},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			router := gin.New()

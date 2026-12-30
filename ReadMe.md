@@ -50,6 +50,8 @@
 - `frontend/` 是獨立的 Vue、TypeScript、Vite 前端，文章頁只透過 JSON API 讀寫資料。
 - Go 後端使用 Huma 定義文章和登入者資料的 API，並沿用 Gin 路由提供登入、註冊、郵件驗證與密碼重設頁面。登入、註冊及交換 JWT 的 JSON 路由仍使用既有 URL。
 - `internal/article/` 定義文章用例和儲存介面。Huma 負責請求、回應與 OpenAPI，MySQL 透過 GORM 實作該介面。文章用例可以用 `go test ./internal/article` 獨立測試。
+- `internal/account/` 定義帳號用例，包含註冊、登入、綁定信箱與密碼重設，以及儲存和寄信介面。MySQL 實作在 `internal/model/`，SMTP 實作在 `internal/mailer/`。
+- `internal/controller/` 只處理 HTTP，透過上述用例讀寫資料，不直接接觸資料庫。`internal/architecture_test.go` 會檢查這些依賴方向。各元件在 `cmd/micro-blog/wire.go` 組裝，修改後請執行 `make wire`。
 - `make frontend` 把前端輸出到 `frontend/dist/`。Go 從同一個來源提供 `/list` 和前端靜態檔，登入後會直接進入新版文章頁。尚未建置前端時，`/list` 仍可使用原有的 Go 模板。
 
 Dev Container 提供 Node.js 24。已有容器可執行 **Dev Containers: Rebuild Container** 加入 Node，也可以在已安裝 Node.js 的 WSL 主機執行 `make frontend`。要開發前端時，先保持 `make dev` 執行，再執行 `npm --prefix frontend run dev`，並開啟 [Vite 文章頁](http://localhost:5173/studio/)。Vite 將 API 與帳號頁請求轉送到 Go。

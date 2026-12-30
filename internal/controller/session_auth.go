@@ -6,7 +6,7 @@ import (
 
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
-	"gorm.io/gorm"
+	"github.com/kabuto412rock/microblog/internal/account"
 )
 
 const sessionAuthVersionKey = "auth_version"
@@ -34,18 +34,7 @@ func setSessionAuthVersion(session sessions.Session, version int64) {
 	session.Set(sessionAuthVersionKey, version)
 }
 
-func (e *Env) currentAuthVersion(userID string) (int64, error) {
-	user, err := e.GetUserByID(userID)
-	if err != nil {
-		return 0, err
-	}
-	if user == nil {
-		return 0, gorm.ErrRecordNotFound
-	}
-	return user.AuthVersion, nil
-}
-
-func (e Env) AuthRequired(c *gin.Context) {
+func (e *Env) AuthRequired(c *gin.Context) {
 	session := sessions.Default(c)
 	userID, ok := session.Get(UserKey).(string)
 	if !ok || userID == "" {
@@ -54,9 +43,9 @@ func (e Env) AuthRequired(c *gin.Context) {
 	}
 
 	version := sessionAuthVersion(session)
-	currentVersion, err := e.currentAuthVersion(userID)
+	currentVersion, err := e.currentAuthVersion(c.Request.Context(), userID)
 	if err != nil {
-		if !errors.Is(err, gorm.ErrRecordNotFound) {
+		if !errors.Is(err, account.ErrNotFound) {
 			c.AbortWithStatusJSON(http.StatusServiceUnavailable, gin.H{"error": "authentication is temporarily unavailable"})
 			return
 		}

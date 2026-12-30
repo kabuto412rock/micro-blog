@@ -1,6 +1,7 @@
 package controller
 
 import (
+	"context"
 	"crypto/hmac"
 	"crypto/sha256"
 	"errors"
@@ -11,7 +12,7 @@ import (
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
-	"gorm.io/gorm"
+	"github.com/kabuto412rock/microblog/internal/account"
 )
 
 const (
@@ -100,7 +101,7 @@ func (e *Env) apiLogin(sessionSecret string) gin.HandlerFunc {
 			writeAPIError(c, http.StatusBadRequest, "invalid JSON request")
 			return
 		}
-		user, ok := authenticate(e.GetUserByID, request.UserID, request.Password)
+		user, ok := e.accounts.Authenticate(c.Request.Context(), request.UserID, request.Password)
 		if !ok {
 			writeAPIError(c, http.StatusUnauthorized, "invalid credentials")
 			return
@@ -116,9 +117,9 @@ func (e *Env) apiSessionToken(sessionSecret string) gin.HandlerFunc {
 			writeAPIError(c, http.StatusUnauthorized, "unauthorized")
 			return
 		}
-		currentVersion, err := e.currentAuthVersion(userID)
+		currentVersion, err := e.currentAuthVersion(c.Request.Context(), userID)
 		if err != nil {
-			if !errors.Is(err, gorm.ErrRecordNotFound) {
+			if !errors.Is(err, account.ErrNotFound) {
 				writeAPIError(c, http.StatusServiceUnavailable, "authentication is temporarily unavailable")
 				return
 			}
@@ -145,9 +146,9 @@ func writeAPIToken(c *gin.Context, sessionSecret, userID string, authVersion int
 	c.JSON(http.StatusOK, token)
 }
 
-func apiBearerAuth(sessionSecret string, currentAuthVersion func(string) (int64, error)) gin.HandlerFunc {
+func apiBearerAuth(sessionSecret string, currentAuthVersion func(context.Context, string) (int64, error)) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		userID, status, message := validateAPIBearer(c.GetHeader("Authorization"), sessionSecret, currentAuthVersion)
+		userID, status, message := validateAPIBearer(c.Request.Context(), c.GetHeader("Authorization"), sessionSecret, currentAuthVersion)
 		if status != 0 {
 			writeAPIError(c, status, message)
 			return
@@ -157,7 +158,7 @@ func apiBearerAuth(sessionSecret string, currentAuthVersion func(string) (int64,
 	}
 }
 
-func validateAPIBearer(authorization, sessionSecret string, currentAuthVersion func(string) (int64, error)) (string, int, string) {
+func validateAPIBearer(ctx context.Context, authorization, sessionSecret string, currentAuthVersion func(context.Context, string) (int64, error)) (string, int, string) {
 	parts := strings.Fields(authorization)
 	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
 		return "", http.StatusUnauthorized, "bearer token required"
@@ -166,9 +167,9 @@ func validateAPIBearer(authorization, sessionSecret string, currentAuthVersion f
 	if err != nil {
 		return "", http.StatusUnauthorized, "invalid or expired access token"
 	}
-	currentVersion, err := currentAuthVersion(claims.Subject)
+	currentVersion, err := currentAuthVersion(ctx, claims.Subject)
 	if err != nil {
-		if !errors.Is(err, gorm.ErrRecordNotFound) {
+		if !errors.Is(err, account.ErrNotFound) {
 			return "", http.StatusServiceUnavailable, "authentication is temporarily unavailable"
 		}
 		return "", http.StatusUnauthorized, "invalid or revoked access token"
