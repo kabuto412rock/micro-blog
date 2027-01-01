@@ -46,6 +46,12 @@
 > 欲修改Server和DB的一般設定，請查看[config.yaml](./config.yaml)；密碼與金鑰只從環境變數讀取  
 > 已改為使用VSCode的 devcontainer容器啟動
 
+Dev Container 已安裝 GitHub CLI。要在容器裡推送或開 pull request，先登入一次；重建容器後需要重新登入。
+
+```bash
+gh auth login --hostname github.com --git-protocol https --scopes workflow --web && gh auth setup-git
+```
+
 ## 前後端架構
 
 - `frontend/` 是獨立的 Vue、TypeScript、Vite 前端，文章頁只透過 JSON API 讀寫資料。
