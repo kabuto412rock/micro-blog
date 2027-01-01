@@ -10,7 +10,8 @@ import (
 	csrf "github.com/utrack/gin-csrf"
 )
 
-func (e *Env) Index(c *gin.Context) {
+// LoginPage 顯示登入表單，已登入的使用者直接前往文章列表
+func (e *Env) LoginPage(c *gin.Context) {
 	session := sessions.Default(c)
 	userID := session.Get(UserKey)
 

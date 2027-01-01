@@ -377,7 +377,7 @@
   function showExpiredSession(status) {
     setStatus(status, "登入已逾期，即將回到登入頁面。", true);
     window.setTimeout(function () {
-      window.location.assign("/");
+      window.location.assign("/login");
     }, 1000);
   }
 

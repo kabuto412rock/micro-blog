@@ -8,6 +8,9 @@ export interface Article {
   user_id: string;
   title: string;
   content: string;
+  content_html: string;
+  public: boolean;
+  created_at: string;
   edit_time: string;
   user_name: string;
 }
@@ -22,6 +25,7 @@ export interface ArticlePage {
 export interface ArticleInput {
   title: string;
   content: string;
+  public: boolean;
 }
 
 interface TokenResponse {
@@ -52,12 +56,12 @@ export class ApiError extends Error {
 
 let cachedToken: CachedToken | undefined;
 
-async function request(path: string, options: RequestInit = {}, authenticated = false): Promise<Response> {
+async function request(path: string, options: RequestInit = {}, authenticated = false, redirect = true): Promise<Response> {
   const headers = new Headers(options.headers);
   headers.set("Accept", "application/json");
 
   if (authenticated) {
-    const token = await getToken();
+    const token = await getToken(redirect);
     headers.set("Authorization", `Bearer ${token.value}`);
   }
 
@@ -70,7 +74,7 @@ async function request(path: string, options: RequestInit = {}, authenticated = 
 
   if (authenticated && response.status === 401 && cachedToken) {
     cachedToken = undefined;
-    const token = await getToken();
+    const token = await getToken(redirect);
     headers.set("Authorization", `Bearer ${token.value}`);
     response = await fetch(path, {
       ...options,
@@ -83,7 +87,7 @@ async function request(path: string, options: RequestInit = {}, authenticated = 
   return response;
 }
 
-async function getToken(): Promise<CachedToken> {
+async function getToken(redirect: boolean): Promise<CachedToken> {
   if (cachedToken && cachedToken.expiresAt > Date.now()) {
     return cachedToken;
   }
@@ -94,7 +98,7 @@ async function getToken(): Promise<CachedToken> {
     headers: { Accept: "application/json" },
   });
 
-  if (response.status === 401) {
+  if (response.status === 401 && redirect) {
     redirectToLogin();
   }
 
@@ -116,7 +120,7 @@ async function getToken(): Promise<CachedToken> {
 
 function redirectToLogin(): never {
   cachedToken = undefined;
-  window.location.assign("/");
+  window.location.assign("/login");
   throw new ApiError("登入已逾期，正在返回登入頁面。", 401);
 }
 
@@ -180,4 +184,16 @@ export async function deleteArticle(id: number): Promise<void> {
   if (!response.ok) {
     throw await apiError(response, "無法刪除文章，請稍後再試。");
   }
+}
+
+// 預覽會在輸入時自動送出。登入逾期時只回報錯誤，不離開頁面，以免遺失還沒儲存的內容。
+export async function previewMarkdown(content: string, signal: AbortSignal): Promise<string> {
+  const response = await request(
+    "/api/v1/articles/preview",
+    { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ content }), signal },
+    true,
+    false,
+  );
+  if (!response.ok) throw await apiError(response, "目前無法產生預覽。");
+  return ((await response.json()) as { html: string }).html;
 }

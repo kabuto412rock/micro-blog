@@ -1,0 +1,16 @@
+{{ template "header.html" .}}
+
+<main class="public-page">
+    {{with .article}}
+    <article class="public-article">
+        <header>
+            <h1>{{.Title}}</h1>
+            {{template "publicByline" .}}
+        </header>
+        <div class="article-prose">{{.Body}}</div>
+    </article>
+    {{end}}
+    <a class="public-back" href="/">← 所有文章</a>
+</main>
+
+{{ template "footer.html" .}}

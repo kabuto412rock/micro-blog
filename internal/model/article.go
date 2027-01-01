@@ -3,6 +3,8 @@ package model
 import (
 	"fmt"
 	"time"
+
+	"gorm.io/gorm"
 )
 
 type ArticlePage struct {
@@ -21,6 +23,8 @@ type Article struct {
 	UserID    string    `gorm:"type:varchar(255);index" json:"user_id"`
 	Title     string    `json:"title"`
 	Content   string    `json:"content"`
+	Public    bool      `gorm:"not null;default:false" json:"public"`
+	CreatedAt time.Time `json:"created_at"`
 	EditTime  time.Time `json:"edit_time"`
 }
 type ArticleResult struct {
@@ -28,9 +32,13 @@ type ArticleResult struct {
 	UserID    string    `gorm:"user_id" json:"user_id"`
 	Title     string    `gorm:"title" json:"title"`
 	Content   string    `gorm:"content" json:"content"`
+	Public    bool      `gorm:"public" json:"public"`
+	CreatedAt time.Time `gorm:"created_at" json:"created_at"`
 	EditTime  time.Time `gorm:"edit_time" json:"edit_time"`
 	UserName  string    `gorm:"user_name" json:"user_name"`
 }
+
+const articleColumns = "articles.article_id, articles.user_id, articles.title, articles.content, articles.public, articles.created_at, articles.edit_time, users.name as user_name"
 
 func (db MyDB) GetArticlesCount() (count int64, ok bool) {
 	result := db.Model(&Article{}).Count(&count)
@@ -40,8 +48,17 @@ func (db MyDB) GetArticlesCount() (count int64, ok bool) {
 	return count, true
 }
 
-// ListArticlesByPage returns a stable page of articles and its total count.
+// ListArticlesByPage returns a stable page of all articles, most recently edited first.
 func (db MyDB) ListArticlesByPage(currentPageIndex int, onePageSize int) (*ArticlePage, error) {
+	return db.listArticles(currentPageIndex, onePageSize, false)
+}
+
+// ListPublicArticlesByPage returns a stable page of public articles, newest first.
+func (db MyDB) ListPublicArticlesByPage(currentPageIndex int, onePageSize int) (*ArticlePage, error) {
+	return db.listArticles(currentPageIndex, onePageSize, true)
+}
+
+func (db MyDB) listArticles(currentPageIndex, onePageSize int, publicOnly bool) (*ArticlePage, error) {
 	if onePageSize < 1 || currentPageIndex < 1 {
 		return nil, fmt.Errorf("page index and page size must be positive")
 	}
@@ -51,16 +68,23 @@ func (db MyDB) ListArticlesByPage(currentPageIndex int, onePageSize int) (*Artic
 	}
 	indexStart := int64(currentPageIndex-1) * int64(onePageSize)
 	var count int64
-	if err := db.Model(&Article{}).Count(&count).Error; err != nil {
+	order := "articles.edit_time desc, articles.article_id desc"
+	scope := func(tx *gorm.DB) *gorm.DB { return tx }
+	if publicOnly {
+		order = "articles.created_at desc, articles.article_id desc"
+		scope = func(tx *gorm.DB) *gorm.DB { return tx.Where("articles.public = ?", true) }
+	}
+	if err := db.Model(&Article{}).Scopes(scope).Count(&count).Error; err != nil {
 		return nil, err
 	}
 	articles := []ArticleResult{}
 
 	// 執行查詢
 	err := db.Model(&Article{}).
-		Select("articles.article_id, articles.user_id, articles.title, articles.content, articles.edit_time, users.name as user_name").
+		Scopes(scope).
+		Select(articleColumns).
 		Joins("left join users on articles.user_id = users.user_id").
-		Order("articles.edit_time desc, articles.article_id desc").
+		Order(order).
 		Limit(onePageSize).
 		Offset(int(indexStart)).
 		Scan(&articles).Error
@@ -81,7 +105,7 @@ func (db MyDB) ListArticlesByPage(currentPageIndex int, onePageSize int) (*Artic
 func (db MyDB) GetArticleByID(articleID int) (*ArticleResult, error) {
 	var article ArticleResult
 	err := db.Model(&Article{}).
-		Select("articles.article_id, articles.user_id, articles.title, articles.content, articles.edit_time, users.name as user_name").
+		Select(articleColumns).
 		Joins("left join users on articles.user_id = users.user_id").
 		Where("articles.article_id = ?", articleID).
 		First(&article).Error
@@ -92,19 +116,24 @@ func (db MyDB) GetArticleByID(articleID int) (*ArticleResult, error) {
 }
 
 // CreateArticle inserts a new article and returns its database-assigned ID.
-func (db MyDB) CreateArticle(userID, title, content string) (*Article, error) {
-	article := &Article{UserID: userID, Title: title, Content: content, EditTime: time.Now()}
+func (db MyDB) CreateArticle(userID, title, content string, public bool) (*Article, error) {
+	now := time.Now()
+	article := &Article{UserID: userID, Title: title, Content: content, Public: public, CreatedAt: now, EditTime: now}
 	if err := db.Create(article).Error; err != nil {
 		return nil, err
 	}
 	return article, nil
 }
 
-// UpdateArticleOwned updates the article only when the user owns it.
-func (db MyDB) UpdateArticleOwned(articleID int, userID, title, content string) (bool, error) {
+// UpdateArticleOwned updates the article only when the user owns it. A nil public keeps the current visibility.
+func (db MyDB) UpdateArticleOwned(articleID int, userID, title, content string, public *bool) (bool, error) {
+	values := map[string]interface{}{"title": title, "content": content, "edit_time": time.Now()}
+	if public != nil {
+		values["public"] = *public
+	}
 	result := db.Model(&Article{}).
 		Where("article_id = ? AND user_id = ?", articleID, userID).
-		Updates(map[string]interface{}{"title": title, "content": content, "edit_time": time.Now()})
+		Updates(values)
 	if result.Error != nil || result.RowsAffected > 0 {
 		return result.RowsAffected > 0, result.Error
 	}

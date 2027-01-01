@@ -42,7 +42,9 @@ func NewServer(config *config.Config, env *controller.Env) *Server {
 			Secret: config.Security.CSRFSecret,
 		},
 	))
-	web.GET("/", env.Index)
+	web.GET("/", env.PublicArticleList)
+	web.GET("/articles/:id", env.PublicArticle)
+	web.GET("/login", env.LoginPage)
 	web.POST("/login", env.Login)
 	web.POST("/logout", env.Logout)
 	web.GET("/api/v1/csrf-token", env.CSRFToken)
