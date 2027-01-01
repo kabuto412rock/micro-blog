@@ -47,20 +47,29 @@ func getDummyHash() string {
 }
 
 // Authenticate 先用帳號查詢使用者，再以 bcrypt 比對密碼。信箱尚未驗證的新帳號不能登入。
-func (s *Service) Authenticate(ctx context.Context, userID, password string) (Account, bool) {
+// 同一來源 ip 失敗太多次時回傳 *LoginLimitError，此時不會比對密碼。
+func (s *Service) Authenticate(ctx context.Context, userID, password, ip string) (Account, error) {
 	if userID == "" || password == "" {
-		return Account{}, false
+		return Account{}, ErrLoginFailed
+	}
+	if err := s.logins.reserve(userID, ip, s.now()); err != nil {
+		return Account{}, err
 	}
 	account, err := s.repo.Get(ctx, userID)
 	if err != nil {
+		if !errors.Is(err, ErrNotFound) {
+			s.logins.release(userID, ip, false)
+			return Account{}, err
+		}
 		CheckPassword(getDummyHash(), password)
-		return Account{}, false
+		return Account{}, ErrLoginFailed
 	}
 	if !CheckPassword(account.PasswordHash, password) {
-		return Account{}, false
+		return Account{}, ErrLoginFailed
 	}
+	s.logins.release(userID, ip, true)
 	if account.Email != "" && !account.EmailVerified {
-		return Account{}, false
+		return Account{}, ErrEmailNotVerified
 	}
-	return account, true
+	return account, nil
 }
