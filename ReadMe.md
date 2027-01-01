@@ -82,7 +82,7 @@ gh auth login --hostname github.com --git-protocol https --scopes workflow --web
 - `internal/controller/` 只處理 HTTP，透過上述用例讀寫資料，不直接接觸資料庫。`internal/architecture_test.go` 會檢查這些依賴方向。各元件在 `cmd/micro-blog/wire.go` 組裝，修改後請執行 `make wire`。
 - `make frontend` 把前端輸出到 `frontend/dist/`。Go 從同一個來源提供 `/list` 和前端靜態檔，從 `/login` 登入後會直接進入新版文章頁。尚未建置前端時，`/list` 仍可使用原有的 Go 模板。
 
-Dev Container 提供 Node.js 24。已有容器可執行 **Dev Containers: Rebuild Container** 加入 Node，也可以在已安裝 Node.js 的 WSL 主機執行 `make frontend`。要開發前端時，先保持 `make dev` 執行，再執行 `npm --prefix frontend run dev`，並開啟 [Vite 文章頁](http://localhost:5173/studio/)。Vite 將 API 與帳號頁請求轉送到 Go。
+Dev Container 提供 Node.js 26。已有容器可執行 **Dev Containers: Rebuild Container** 加入 Node，也可以在已安裝 Node.js 的 WSL 主機執行 `make frontend`。要開發前端時，先保持 `make dev` 執行，再執行 `npm --prefix frontend run dev`，並開啟 [Vite 文章頁](http://localhost:5173/studio/)。Vite 將 API 與帳號頁請求轉送到 Go。
 
 修改後可在 Dev Container 執行 `go test ./...`，以及 `npm --prefix frontend run build` 檢查前端型別和建置。
 
