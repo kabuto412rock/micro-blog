@@ -21,12 +21,7 @@ func (e *Env) Login(c *gin.Context) {
 	user, err := e.accounts.Authenticate(c.Request.Context(), userID, password, clientRemoteIP(c))
 	if err != nil {
 		status, message := loginFailure(c, err)
-		c.HTML(status, "login.html", gin.H{
-			"title":     "登入 - MicroBlog",
-			"csrfToken": csrf.GetToken(c),
-			"error":     message.page,
-			"loginID":   userID,
-		})
+		e.renderLogin(c, status, gin.H{"title": "登入 - MicroBlog", "error": message.page, "loginID": userID})
 		c.Abort()
 		return
 	}
@@ -47,22 +42,33 @@ func (e *Env) Login(c *gin.Context) {
 	c.Abort()
 }
 
-// loginMessage 是同一個登入錯誤在網頁和 API 的說明
-type loginMessage struct{ page, api string }
+func (e *Env) renderLogin(c *gin.Context, status int, data gin.H) {
+	data["csrfToken"] = csrf.GetToken(c)
+	data["registrationClosed"] = e.registrationClosed
+	c.HTML(status, "login.html", data)
+}
+
+// setRetryAfter 設定 Retry-After，並回傳需要等待的分鐘數
+func setRetryAfter(c *gin.Context, limited *account.RateLimitError) int {
+	c.Header("Retry-After", strconv.Itoa(int(math.Ceil(limited.RetryAfter.Seconds()))))
+	return int(math.Ceil(limited.RetryAfter.Minutes()))
+}
+
+// accountMessage 是同一個錯誤在網頁和 API 的說明
+type accountMessage struct{ page, api string }
 
 // loginFailure 將登入錯誤轉成狀態碼與說明。次數過多時另設定 Retry-After。
-func loginFailure(c *gin.Context, err error) (int, loginMessage) {
-	var limited *account.LoginLimitError
+func loginFailure(c *gin.Context, err error) (int, accountMessage) {
+	var limited *account.RateLimitError
 	switch {
 	case errors.As(err, &limited):
-		c.Header("Retry-After", strconv.Itoa(int(math.Ceil(limited.RetryAfter.Seconds()))))
-		minutes := int(math.Ceil(limited.RetryAfter.Minutes()))
-		return http.StatusTooManyRequests, loginMessage{fmt.Sprintf("登入失敗次數過多，請在 %d 分鐘後再試。", minutes), "too many login attempts"}
+		minutes := setRetryAfter(c, limited)
+		return http.StatusTooManyRequests, accountMessage{fmt.Sprintf("登入失敗次數過多，請在 %d 分鐘後再試。", minutes), "too many login attempts"}
 	case errors.Is(err, account.ErrEmailNotVerified):
-		return http.StatusUnauthorized, loginMessage{"電子郵件尚未驗證，請先開啟驗證信中的連結。用相同資料重新註冊可以補寄驗證信。", "email is not verified"}
+		return http.StatusUnauthorized, accountMessage{"電子郵件尚未驗證，請先開啟驗證信中的連結。用相同資料重新註冊可以補寄驗證信。", "email is not verified"}
 	case errors.Is(err, account.ErrLoginFailed):
-		return http.StatusUnauthorized, loginMessage{"帳號或密碼不正確。", "invalid credentials"}
+		return http.StatusUnauthorized, accountMessage{"帳號或密碼不正確。", "invalid credentials"}
 	default:
-		return http.StatusServiceUnavailable, loginMessage{"目前無法登入，請稍後再試。", "authentication is temporarily unavailable"}
+		return http.StatusServiceUnavailable, accountMessage{"目前無法登入，請稍後再試。", "authentication is temporarily unavailable"}
 	}
 }

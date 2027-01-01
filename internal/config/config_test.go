@@ -172,3 +172,43 @@ func TestLoadMissingFile(t *testing.T) {
 		t.Fatal("want error for missing config file")
 	}
 }
+
+func TestLoadTrustedProxies(t *testing.T) {
+	for value, want := range map[string]string{
+		"": "", " 10.0.0.0/8, 192.0.2.1 ,": "10.0.0.0/8 192.0.2.1/32", "2001:db8::1": "2001:db8::1/128",
+	} {
+		env := validEnv()
+		env[EnvTrustedProxies] = value
+		cfg, err := Load(writeYAML(t), envFrom(env))
+		if err != nil {
+			t.Errorf("%q: error = %v", value, err)
+			continue
+		}
+		if got := strings.Join(cfg.Security.TrustedProxies, " "); got != want {
+			t.Errorf("%q: proxies = %q, want %q", value, got, want)
+		}
+	}
+	for _, value := range []string{"proxy.example.com", "10.0.0.0/99", "0.0.0.0/0", "::/0"} {
+		env := validEnv()
+		env[EnvTrustedProxies] = value
+		if _, err := Load(writeYAML(t), envFrom(env)); err == nil || !strings.Contains(err.Error(), EnvTrustedProxies) {
+			t.Errorf("%q: error = %v, want it rejected", value, err)
+		}
+	}
+}
+
+func TestLoadRegistrationSetting(t *testing.T) {
+	for value, closed := range map[string]bool{"": false, "true": false, "false": true} {
+		env := validEnv()
+		env[EnvRegistrationEnabled] = value
+		cfg, err := Load(writeYAML(t), envFrom(env))
+		if err != nil || cfg.Security.RegistrationClosed != closed {
+			t.Errorf("%q: closed = %v, error = %v; want %v", value, cfg != nil && cfg.Security.RegistrationClosed, err, closed)
+		}
+	}
+	env := validEnv()
+	env[EnvRegistrationEnabled] = "maybe"
+	if _, err := Load(writeYAML(t), envFrom(env)); err == nil {
+		t.Error("invalid value was accepted")
+	}
+}

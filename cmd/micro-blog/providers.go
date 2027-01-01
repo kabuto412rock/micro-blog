@@ -11,5 +11,7 @@ func accountOptions(settings *config.Config) account.Options {
 	return account.Options{
 		BaseURL:    settings.Email.BaseURL,
 		Production: strings.EqualFold(settings.Email.Environment, "production"),
+
+		RegistrationClosed: settings.Security.RegistrationClosed,
 	}
 }

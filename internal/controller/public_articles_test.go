@@ -196,3 +196,15 @@ func TestPreviewMatchesPublicArticle(t *testing.T) {
 	article := visit(&publicRepositoryFake{value: article.Article{ID: 7, Public: true, Content: source}}, "/articles/7")
 	assertContains(t, article.Body.String(), result.HTML)
 }
+
+// CSP 不允許行內樣式，Markdown 轉出的 HTML 也不能使用
+func TestMarkdownDoesNotUseInlineStyles(t *testing.T) {
+	rendered, err := renderMarkdown("| a | b |\n|:-:|--:|\n| 1 | 2 |\n\n- [x] done\n\n~~old~~ https://example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertContains(t, string(rendered), `align="center"`, `align="right"`, `type="checkbox"`, "<del>old</del>", `href="https://example.com"`)
+	if strings.Contains(string(rendered), "style=") {
+		t.Errorf("inline style in %s", rendered)
+	}
+}

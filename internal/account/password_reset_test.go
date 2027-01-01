@@ -34,6 +34,9 @@ func TestPasswordResetIsVerifiedExpiringOneUseAndRevokesAuth(t *testing.T) {
 	if reset, err := service.ResetPassword(context.Background(), plainToken, "new-password", "different"); reset || err != ErrPasswordResetInput {
 		t.Fatalf("mismatched confirmation reset = %v, err = %v", reset, err)
 	}
+	if reset, err := service.ResetPassword(context.Background(), plainToken, "short", "short"); reset || err != ErrPasswordTooShort {
+		t.Fatalf("short password reset = %v, err = %v", reset, err)
+	}
 	reset, err := service.ResetPassword(context.Background(), plainToken, "new-password", "new-password")
 	if err != nil || !reset {
 		t.Fatalf("reset = %v, err = %v", reset, err)

@@ -41,7 +41,7 @@
         {{else if .public}}
         <nav class="account-nav" aria-label="帳號">
             <a class="account-link" href="/login">登入</a>
-            <a class="account-link" href="/register">建立帳號</a>
+            {{if not .registrationClosed}}<a class="account-link" href="/register">建立帳號</a>{{end}}
         </nav>
         {{end}}
     </header>

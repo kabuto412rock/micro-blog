@@ -3,7 +3,9 @@ package internal
 import (
 	"fmt"
 	"log"
+	"net/http"
 	"os"
+	"time"
 
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-contrib/sessions/cookie"
@@ -20,6 +22,12 @@ type Server struct {
 
 func NewServer(config *config.Config, env *controller.Env) *Server {
 	r := gin.New()
+	// 只有設定過的反向代理可以提供訪客 IP，沒有設定時一律採用直接連線的位址
+	r.RemoteIPHeaders = []string{"X-Forwarded-For"}
+	if err := r.SetTrustedProxies(config.Security.TrustedProxies); err != nil {
+		log.Fatal("Invalid trusted proxies: ", err) // 讀取設定時已檢查過格式
+	}
+	r.Use(controller.SecurityHeaders(config.Security.CookieSecure))
 	r.LoadHTMLGlob("internal/template/*")
 
 	// 使用紀錄CookieSession的中介層
@@ -96,7 +104,23 @@ func (s *Server) Run() {
 		s.config.Server.Port)
 
 	// r 開始執行Web服務
-	if err := s.engine.Run(host); err != nil {
+	if err := newHTTPServer(host, s.engine).ListenAndServe(); err != nil {
 		log.Fatal("Server Running Error:", err)
+	}
+}
+
+// 請求內容的上限。文章 API 另有更小的限制。
+const maxRequestBody = 2 << 20
+
+// newHTTPServer 限制每個連線的時間與大小，避免少數連線占住伺服器
+func newHTTPServer(address string, handler http.Handler) *http.Server {
+	return &http.Server{
+		Addr:              address,
+		Handler:           http.MaxBytesHandler(handler, maxRequestBody),
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		WriteTimeout:      60 * time.Second, // 註冊時會等待寄信完成
+		IdleTimeout:       2 * time.Minute,
+		MaxHeaderBytes:    64 << 10,
 	}
 }

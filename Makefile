@@ -2,6 +2,8 @@
 EXECUTABLE := micro-blog
 SOURCES ?= $(shell find . -name "*.go" -type f)
 GO ?= go
+# 開發容器預設只用內建的 Go，改為依 go.mod 的 toolchain 下載含安全修正的版本
+export GOTOOLCHAIN := auto
 BIN_DIR := bin
 WIRE := wire
 SWAG := swag

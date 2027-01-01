@@ -13,7 +13,7 @@ func TestEmailRegistrationVerificationIsOneUse(t *testing.T) {
 	store := newMemoryRepository()
 	sender := newMemoryMailer()
 	service := newTestService(t, store, sender)
-	if err := service.Register(context.Background(), "alice", "Alice", "Alice@Example.com", "long-enough password"); err != nil {
+	if err := service.Register(context.Background(), "alice", "Alice", "Alice@Example.com", "long-enough password", "192.0.2.1"); err != nil {
 		t.Fatal(err)
 	}
 
@@ -57,12 +57,12 @@ func TestEmailRegistrationRetryRotatesPendingToken(t *testing.T) {
 	sender := newMemoryMailer()
 	sender.err = errors.New("mail server unavailable")
 	service := newTestService(t, store, sender)
-	if err := service.Register(context.Background(), "alice", "Alice", "alice@example.com", "long-enough password"); !errors.Is(err, ErrEmailDelivery) {
+	if err := service.Register(context.Background(), "alice", "Alice", "alice@example.com", "long-enough password", "192.0.2.1"); !errors.Is(err, ErrEmailDelivery) {
 		t.Fatalf("first register error = %v", err)
 	}
 	firstLink := sender.url
 	sender.err = nil
-	if err := service.Register(context.Background(), "alice", "Alice", "alice@example.com", "long-enough password"); err != nil {
+	if err := service.Register(context.Background(), "alice", "Alice", "alice@example.com", "long-enough password", "192.0.2.1"); err != nil {
 		t.Fatal(err)
 	}
 	if firstLink == sender.url {
@@ -83,14 +83,14 @@ func TestEmailRegistrationValidationAndConflict(t *testing.T) {
 	sender := newMemoryMailer()
 	service := newTestService(t, store, sender)
 	for _, email := range []string{"", "name with spaces", "Name <name@example.com>"} {
-		if err := service.Register(context.Background(), "alice", "Alice", email, "long-enough password"); !errors.Is(err, ErrInvalidRegistration) {
+		if err := service.Register(context.Background(), "alice", "Alice", email, "long-enough password", "192.0.2.1"); !errors.Is(err, ErrInvalidRegistration) {
 			t.Errorf("register email %q error = %v, want invalid registration", email, err)
 		}
 	}
-	if err := service.Register(context.Background(), "alice", "Alice", "alice@example.com", "long-enough password"); err != nil {
+	if err := service.Register(context.Background(), "alice", "Alice", "alice@example.com", "long-enough password", "192.0.2.1"); err != nil {
 		t.Fatal(err)
 	}
-	if err := service.Register(context.Background(), "alice", "Alice", "alice@example.com", "different password"); !errors.Is(err, ErrRegistrationConflict) {
+	if err := service.Register(context.Background(), "alice", "Alice", "alice@example.com", "different password", "192.0.2.1"); !errors.Is(err, ErrRegistrationConflict) {
 		t.Fatalf("mismatched pending credentials error = %v", err)
 	}
 	if strings.Contains(sender.url, "Alice") {

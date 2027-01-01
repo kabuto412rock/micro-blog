@@ -38,7 +38,13 @@ var markdown = goldmark.New(
 		),
 		parser.WithParagraphTransformers(parser.DefaultParagraphTransformers()...),
 	)),
-	goldmark.WithExtensions(extension.GFM),
+	goldmark.WithExtensions(
+		// 與 extension.GFM 相同，但表格以 align 屬性對齊，因為 CSP 不允許行內樣式
+		extension.Linkify,
+		extension.NewTable(extension.WithTableCellAlignMethod(extension.TableCellAlignAttribute)),
+		extension.Strikethrough,
+		extension.TaskList,
+	),
 	goldmark.WithRendererOptions(html.WithHardWraps()),
 )
 

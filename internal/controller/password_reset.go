@@ -2,7 +2,6 @@ package controller
 
 import (
 	"errors"
-	"net"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -53,10 +52,13 @@ func (e *Env) ResetPasswordPOST(c *gin.Context) {
 		if errors.Is(err, account.ErrPasswordTooLong) {
 			message = "密碼不可超過 72 bytes。"
 		}
+		if errors.Is(err, account.ErrPasswordTooShort) {
+			message = passwordTooShortMessage
+		}
 		if errors.Is(err, account.ErrPasswordResetInput) {
 			message = "請輸入有效的新密碼並再次確認。"
 		}
-		if err != nil && !errors.Is(err, account.ErrPasswordTooLong) && !errors.Is(err, account.ErrPasswordResetInput) {
+		if err != nil && !errors.Is(err, account.ErrPasswordTooLong) && !errors.Is(err, account.ErrPasswordTooShort) && !errors.Is(err, account.ErrPasswordResetInput) {
 			status = http.StatusInternalServerError
 			message = "目前無法重設密碼，請稍後再試。"
 		}
@@ -81,10 +83,8 @@ func setPasswordResetHeaders(c *gin.Context) {
 	c.Header("X-Content-Type-Options", "nosniff")
 }
 
+// clientRemoteIP 是訪客的 IP。只有來自 TRUSTED_PROXIES 的連線才會採用 X-Forwarded-For，
+// 其他情況使用直接連線的位址，訪客無法自行偽造。
 func clientRemoteIP(c *gin.Context) string {
-	host, _, err := net.SplitHostPort(c.Request.RemoteAddr)
-	if err != nil {
-		return c.Request.RemoteAddr
-	}
-	return host
+	return c.ClientIP()
 }

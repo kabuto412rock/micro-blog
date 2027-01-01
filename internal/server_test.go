@@ -2,6 +2,8 @@ package internal
 
 import (
 	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -197,5 +199,38 @@ func TestLogoutWithoutLoginRedirectsHome(t *testing.T) {
 
 	if response.Code != http.StatusSeeOther {
 		t.Fatalf("status = %d, want 303", response.Code)
+	}
+}
+
+func TestEveryResponseHasSecurityHeaders(t *testing.T) {
+	server := newTestServer(t)
+	for _, path := range []string{"/login", "/css/theme.css", "/missing", "/api/v1/articles"} {
+		recorder := httptest.NewRecorder()
+		server.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))
+		header := recorder.Header()
+		if policy := header.Get("Content-Security-Policy"); !strings.Contains(policy, "default-src 'self'") || !strings.Contains(policy, "frame-ancestors 'none'") || strings.Contains(policy, "unsafe") {
+			t.Errorf("%s: Content-Security-Policy = %q", path, policy)
+		}
+		if header.Get("X-Content-Type-Options") != "nosniff" || header.Get("X-Frame-Options") != "DENY" {
+			t.Errorf("%s: headers = %v", path, header)
+		}
+		if got := header.Get("Strict-Transport-Security"); got != "" {
+			t.Errorf("%s: HSTS = %q without HTTPS", path, got)
+		}
+	}
+}
+
+func TestHTTPServerLimitsConnections(t *testing.T) {
+	var readErr error
+	server := newHTTPServer("localhost:0", http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		_, readErr = io.Copy(io.Discard, r.Body)
+	}))
+	if server.ReadHeaderTimeout <= 0 || server.ReadTimeout <= 0 || server.WriteTimeout <= 0 || server.IdleTimeout <= 0 {
+		t.Errorf("server has an unlimited timeout: %+v", server)
+	}
+	server.Handler.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/", strings.NewReader(strings.Repeat("a", maxRequestBody+1))))
+	var tooLarge *http.MaxBytesError
+	if !errors.As(readErr, &tooLarge) {
+		t.Errorf("large body: error = %v, want a size limit", readErr)
 	}
 }
