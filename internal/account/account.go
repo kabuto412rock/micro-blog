@@ -21,6 +21,10 @@ var (
 	ErrNotFound = errors.New("account not found")
 	// ErrDuplicate 由 Repository 回傳，表示帳號或電子郵件已被使用
 	ErrDuplicate = errors.New("account name or email is already in use")
+	// ErrLoginFailed 表示帳號或密碼不正確，不區分是哪一個
+	ErrLoginFailed = errors.New("invalid credentials")
+	// ErrEmailNotVerified 只在密碼正確時回傳，不會洩漏帳號是否存在
+	ErrEmailNotVerified = errors.New("email is not verified")
 	// ErrEmailDelivery 表示資料已儲存，但信件沒有寄出
 	ErrEmailDelivery = errors.New("could not send verification email")
 )
@@ -86,6 +90,8 @@ type Service struct {
 	resetRequests chan string
 	resetMu       sync.Mutex
 	resetIPLast   map[string]time.Time
+
+	logins *loginLimiter
 }
 
 // NewService 建立帳號用例，並啟動寄送密碼重設信的背景工作
@@ -101,6 +107,7 @@ func NewService(repo Repository, mailer Mailer, options Options) (*Service, erro
 		random:        rand.Reader,
 		resetRequests: make(chan string, passwordResetQueueSize),
 		resetIPLast:   make(map[string]time.Time),
+		logins:        newLoginLimiter(),
 	}
 	go service.passwordResetWorker()
 	return service, nil

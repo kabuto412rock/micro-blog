@@ -101,9 +101,10 @@ func (e *Env) apiLogin(sessionSecret string) gin.HandlerFunc {
 			writeAPIError(c, http.StatusBadRequest, "invalid JSON request")
 			return
 		}
-		user, ok := e.accounts.Authenticate(c.Request.Context(), request.UserID, request.Password)
-		if !ok {
-			writeAPIError(c, http.StatusUnauthorized, "invalid credentials")
+		user, err := e.accounts.Authenticate(c.Request.Context(), request.UserID, request.Password, clientRemoteIP(c))
+		if err != nil {
+			status, message := loginFailure(c, err)
+			writeAPIError(c, status, message.api)
 			return
 		}
 		writeAPIToken(c, sessionSecret, user.UserID, user.AuthVersion)

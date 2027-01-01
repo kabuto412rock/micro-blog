@@ -61,21 +61,21 @@ func TestAuthenticate(t *testing.T) {
 
 	for _, tt := range []struct {
 		name, userID, password, wantName string
-		wantOK                           bool
+		wantErr                          error
 	}{
-		{"legacy account without email", "alice", "s3cret", "Alice", true},
-		{"legacy account binding an email", "binding", "s3cret", "Binding", true},
-		{"verified email", "verified", "s3cret", "Verified", true},
-		{"unverified email", "pending", "s3cret", "", false},
-		{"wrong password", "alice", "nope", "", false},
-		{"unknown user", "bob", "s3cret", "", false},
-		{"empty password", "alice", "", "", false},
-		{"empty user", "", "s3cret", "", false},
+		{"legacy account without email", "alice", "s3cret", "Alice", nil},
+		{"legacy account binding an email", "binding", "s3cret", "Binding", nil},
+		{"verified email", "verified", "s3cret", "Verified", nil},
+		{"unverified email", "pending", "s3cret", "", ErrEmailNotVerified},
+		{"wrong password", "alice", "nope", "", ErrLoginFailed},
+		{"unknown user", "bob", "s3cret", "", ErrLoginFailed},
+		{"empty password", "alice", "", "", ErrLoginFailed},
+		{"empty user", "", "s3cret", "", ErrLoginFailed},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
-			got, ok := service.Authenticate(context.Background(), tt.userID, tt.password)
-			if ok != tt.wantOK || got.Name != tt.wantName {
-				t.Fatalf("Authenticate() = %+v, %v; want %q, %v", got, ok, tt.wantName, tt.wantOK)
+			got, err := service.Authenticate(context.Background(), tt.userID, tt.password, "192.0.2.1")
+			if !errors.Is(err, tt.wantErr) || got.Name != tt.wantName {
+				t.Fatalf("Authenticate() = %+v, %v; want %q, %v", got, err, tt.wantName, tt.wantErr)
 			}
 		})
 	}

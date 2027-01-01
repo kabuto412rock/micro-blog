@@ -75,6 +75,13 @@ Dev Container 提供 Node.js 24。已有容器可執行 **Dev Containers: Rebuil
 
 部署時，請設定 `APP_ENV=production`、`APP_BASE_URL` 為站點的 HTTPS 網址，並設定 `SMTP_HOST`、`SMTP_PORT`、`SMTP_FROM` 和 `SMTP_TLS=true`。若郵件伺服器需要登入，再設定 `SMTP_USERNAME` 和 `SMTP_PASSWORD`。HTTPS 站點也請設定 `COOKIE_SECURE=true`。
 
+## 登入保護
+
+- 登入失敗時，登入頁會顯示原因並保留帳號。帳號不存在和密碼錯誤使用相同的訊息。
+- 同一來源 IP 在 15 分鐘內，對同一帳號失敗 5 次或總共失敗 30 次後，需等待才能再試。網頁和 API 共用次數，API 回傳 `429` 和 `Retry-After`。登入成功後，該帳號的失敗次數歸零。
+- 次數存在記憶體，重新啟動後歸零，多個伺服器之間也不共用。
+- 來源 IP 取自直接連線的位址。若部署在反向代理後面，所有訪客會被視為同一個來源，部署前需先處理真實 IP。
+
 ## 綁定信箱與重設密碼
 
 - 舊帳號登入後可開啟 **電子郵件設定**，輸入目前密碼及想綁定的信箱，再從確認信完成綁定。

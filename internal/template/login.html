@@ -7,7 +7,7 @@
     <form action="/login" method="POST">
         <input type="hidden" name="_csrf" value="{{.csrfToken}}">
         <label for="userID">帳號</label>
-        <input id="userID" type="text" name="userID" autocomplete="username" required>
+        <input id="userID" type="text" name="userID" value="{{.loginID}}" autocomplete="username" required>
         <label for="password">密碼</label>
         <input id="password" type="password" name="password" autocomplete="current-password" required>
         <button type="submit">登入</button>
