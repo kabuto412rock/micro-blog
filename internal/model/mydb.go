@@ -36,12 +36,15 @@ func New(config *cfg.Config) (*MyDB, error) {
 	}
 
 	// Migrate the schema
-	if err := db.AutoMigrate(&User{}, &Article{}); err != nil {
+	if err := db.AutoMigrate(&User{}, &Article{}, &ArticleRevision{}); err != nil {
 		return nil, fmt.Errorf("failed to migrate database: %w", err)
 	}
 	// 舊文章沒有記錄撰寫時間，以最後編輯時間代替
 	if err := db.Exec("UPDATE articles SET created_at = edit_time WHERE created_at IS NULL").Error; err != nil {
 		return nil, fmt.Errorf("failed to backfill article creation times: %w", err)
+	}
+	if err := backfillRevisions(db); err != nil {
+		return nil, fmt.Errorf("failed to backfill article revisions: %w", err)
 	}
 	return &MyDB{db}, nil
 }

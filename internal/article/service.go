@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"strings"
 	"time"
+	"unicode/utf8"
 )
 
 var (
@@ -30,6 +31,7 @@ type Draft struct {
 	Title   string
 	Content string
 	Public  *bool
+	Note    string // 這次為什麼修改，選填
 }
 
 type Page struct {
@@ -47,6 +49,12 @@ type Repository interface {
 	Create(context.Context, string, Draft) (Article, error)
 	UpdateOwned(context.Context, int, string, Draft) (Article, bool, error)
 	DeleteOwned(context.Context, int, string) (bool, error)
+
+	// ListRevisions 由舊到新列出所有版本，不含內容
+	ListRevisions(context.Context, int) ([]Revision, error)
+	GetRevision(ctx context.Context, articleID, number int) (Revision, error)
+	// DeleteRevisionOwned 不能刪除最新的版本，會回傳 ErrLatestRevision
+	DeleteRevisionOwned(ctx context.Context, articleID, number int, ownerID string) error
 }
 
 type Service struct{ repo Repository }
@@ -108,6 +116,7 @@ func (s *Service) Update(ctx context.Context, id int, ownerID string, draft Draf
 	if err := validate(draft); err != nil {
 		return Article{}, err
 	}
+	draft.Note = strings.TrimSpace(draft.Note)
 	value, found, err := s.repo.UpdateOwned(ctx, id, ownerID, draft)
 	if err != nil {
 		return Article{}, err
@@ -141,6 +150,9 @@ func validate(draft Draft) error {
 	}
 	if strings.TrimSpace(draft.Content) == "" {
 		return fmt.Errorf("%w: content is required", ErrInvalid)
+	}
+	if utf8.RuneCountInString(draft.Note) > MaxNoteRunes {
+		return fmt.Errorf("%w: note must be at most %d characters", ErrInvalid, MaxNoteRunes)
 	}
 	return nil
 }

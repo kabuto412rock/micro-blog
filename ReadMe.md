@@ -1,5 +1,7 @@
 # MicroBlog
 
+[![CI](https://github.com/kabuto412rock/micro-blog/actions/workflows/ci.yml/badge.svg)](https://github.com/kabuto412rock/micro-blog/actions/workflows/ci.yml)
+
 使用 Go、Gin 與 MySQL 的微型部落格。
 
 ## 功能實現
@@ -46,6 +48,12 @@
 > 欲修改Server和DB的一般設定，請查看[config.yaml](./config.yaml)；密碼與金鑰只從環境變數讀取  
 > 已改為使用VSCode的 devcontainer容器啟動
 
+Dev Container 已安裝 GitHub CLI。要在容器裡推送或開 pull request，先登入一次；重建容器後需要重新登入。
+
+```bash
+gh auth login --hostname github.com --git-protocol https --scopes workflow --web && gh auth setup-git
+```
+
 ## 前後端架構
 
 - `frontend/` 是獨立的 Vue、TypeScript、Vite 前端，文章頁只透過 JSON API 讀寫資料。
@@ -59,6 +67,14 @@ Dev Container 提供 Node.js 24。已有容器可執行 **Dev Containers: Rebuil
 
 修改後可在 Dev Container 執行 `go test ./...`，以及 `npm --prefix frontend run build` 檢查前端型別和建置。
 
+`go test ./...` 預設略過需要 MySQL 的測試。在 Dev Container 執行下面的命令可以一併測試。測試會建立自己的暫時資料庫並在結束後刪除，不會使用開發資料。
+
+```bash
+TEST_MYSQL_ADDR=db:3306 TEST_MYSQL_USER=root TEST_MYSQL_PASSWORD="$MYSQL_ROOT_PASSWORD" go test ./...
+```
+
+每個 pull request 和推送到 `master` 的變更，都會由 [GitHub Actions](.github/workflows/ci.yml) 執行格式檢查、`go vet`、含 MySQL 的測試，以及前端建置。
+
 ## 公開文章
 
 - 在文章工作區新增或編輯文章時，用「公開，不用登入也能閱讀」決定誰能看到。沒有勾選的文章只有登入者能讀取，訪客開啟網址會看到 404。
@@ -66,6 +82,14 @@ Dev Container 提供 Node.js 24。已有容器可執行 **Dev Containers: Rebuil
 - 首頁依撰寫時間排序，編輯舊文章不會改變順序。日期以台灣時間顯示。
 - 內容支援 GitHub 風格的 Markdown。新增和編輯時可即時預覽，寬螢幕左右並排，手機可切換「編輯」和「預覽」。預覽、工作區的文章列表與公開文章頁使用同一套轉換和樣式。文章裡的 HTML 標籤會顯示成文字，不會執行。
 - 尚未建置前端時使用的舊模板沒有公開選項，新文章都不公開。
+
+## 想法版本史
+
+- 每次修改標題或內容都會留下一個版本。編輯時可以寫下「為什麼改變想法」，只調整公開狀態不會新增版本。
+- `/articles/:id/history` 以時間軸回顧每個版本，並標出和前一版或目前版本的差異。
+- 訪客只看得到公開期間的版本，公開之前的版本只有作者能看。文章取消公開後，所有版本也會隱藏。
+- **修改文章不會移除舊內容。** 若曾公開不該公開的文字，請在該版本選擇「移除這個版本」。刪除文章會一併刪除所有版本。
+- 升級前的文章以當時的內容作為第 1 版，更早的修改沒有紀錄。
 
 ## 註冊與驗證
 
@@ -112,7 +136,7 @@ Dev Container 提供 Node.js 24。已有容器可執行 **Dev Containers: Rebuil
 | `GET /articles/:id` | 取得單篇文章。 |
 | `POST /articles` | 新增文章。JSON 欄位為 `title`、`content`，以及選填的 `public`（預設 `false`）。 |
 | `POST /articles/preview` | 將 JSON 欄位 `content` 的 Markdown 轉成 HTML，不會儲存。 |
-| `PATCH /articles/:id` | 編輯自己的文章。JSON 欄位為 `title`、`content`，以及選填的 `public`（省略時維持原狀）。 |
+| `PATCH /articles/:id` | 編輯自己的文章。JSON 欄位為 `title`、`content`，以及選填的 `public`（省略時維持原狀）和 `note`（修改原因，最多 200 字）。 |
 | `DELETE /articles/:id` | 刪除自己的文章。 |
 
 `POST /login` 和 `GET /token` 回傳 `access_token`、`token_type` 和 `expires_in`。JWT 有效 15 分鐘。網頁將 JWT 留在記憶體，重新載入頁面後會用現有的 session 再取得。

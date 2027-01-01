@@ -69,7 +69,7 @@ func (r *ArticleRepository) Create(ctx context.Context, ownerID string, draft ar
 
 func (r *ArticleRepository) UpdateOwned(ctx context.Context, id int, ownerID string, draft article.Draft) (article.Article, bool, error) {
 	db := &MyDB{DB: r.db.WithContext(ctx)}
-	updated, err := db.UpdateArticleOwned(id, ownerID, draft.Title, draft.Content, draft.Public)
+	updated, err := db.UpdateArticleOwned(id, ownerID, draft.Title, draft.Content, draft.Public, draft.Note)
 	if err != nil || !updated {
 		return article.Article{}, updated, err
 	}

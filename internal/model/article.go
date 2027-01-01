@@ -1,6 +1,7 @@
 package model
 
 import (
+	"errors"
 	"fmt"
 	"time"
 
@@ -119,31 +120,58 @@ func (db MyDB) GetArticleByID(articleID int) (*ArticleResult, error) {
 func (db MyDB) CreateArticle(userID, title, content string, public bool) (*Article, error) {
 	now := time.Now()
 	article := &Article{UserID: userID, Title: title, Content: content, Public: public, CreatedAt: now, EditTime: now}
-	if err := db.Create(article).Error; err != nil {
+	err := db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(article).Error; err != nil {
+			return err
+		}
+		return saveRevision(tx, *article, true, "")
+	})
+	if err != nil {
 		return nil, err
 	}
 	return article, nil
 }
 
-// UpdateArticleOwned updates the article only when the user owns it. A nil public keeps the current visibility.
-func (db MyDB) UpdateArticleOwned(articleID int, userID, title, content string, public *bool) (bool, error) {
-	values := map[string]interface{}{"title": title, "content": content, "edit_time": time.Now()}
-	if public != nil {
-		values["public"] = *public
+// UpdateArticleOwned updates the article and records a revision only when the user owns it.
+// A nil public keeps the current visibility. The edit time changes only with the title or content.
+func (db MyDB) UpdateArticleOwned(articleID int, userID, title, content string, public *bool, note string) (bool, error) {
+	err := db.Transaction(func(tx *gorm.DB) error {
+		current, err := lockOwnedArticle(tx, articleID, userID)
+		if err != nil {
+			return err
+		}
+		changed := current.Title != title || current.Content != content
+		current.Title, current.Content = title, content
+		if changed {
+			current.EditTime = time.Now()
+		}
+		if public != nil {
+			current.Public = *public
+		}
+		err = tx.Model(&Article{}).Where("article_id = ?", articleID).Updates(map[string]interface{}{
+			"title": title, "content": content, "public": current.Public, "edit_time": current.EditTime,
+		}).Error
+		if err != nil {
+			return err
+		}
+		return saveRevision(tx, current, changed, note)
+	})
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return false, nil
 	}
-	result := db.Model(&Article{}).
-		Where("article_id = ? AND user_id = ?", articleID, userID).
-		Updates(values)
-	if result.Error != nil || result.RowsAffected > 0 {
-		return result.RowsAffected > 0, result.Error
-	}
-	var count int64
-	err := db.Model(&Article{}).Where("article_id = ? AND user_id = ?", articleID, userID).Count(&count).Error
-	return count > 0, err
+	return err == nil, err
 }
 
-// DeleteArticleOwned deletes the article only when the user owns it.
+// DeleteArticleOwned deletes the article and its revisions only when the user owns it.
 func (db MyDB) DeleteArticleOwned(articleID int, userID string) (bool, error) {
-	result := db.Where("article_id = ? AND user_id = ?", articleID, userID).Delete(&Article{})
-	return result.RowsAffected > 0, result.Error
+	deleted := false
+	err := db.Transaction(func(tx *gorm.DB) error {
+		result := tx.Where("article_id = ? AND user_id = ?", articleID, userID).Delete(&Article{})
+		if result.Error != nil || result.RowsAffected == 0 {
+			return result.Error
+		}
+		deleted = true
+		return tx.Where("article_id = ?", articleID).Delete(&ArticleRevision{}).Error
+	})
+	return deleted && err == nil, err
 }

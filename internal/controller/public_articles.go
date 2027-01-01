@@ -78,12 +78,12 @@ func (e *Env) PublicArticleList(c *gin.Context) {
 func (e *Env) PublicArticle(c *gin.Context) {
 	id, err := strconv.Atoi(c.Param("id"))
 	if err != nil {
-		e.writePublicErrorPage(c, http.StatusNotFound, "找不到這篇文章，或作者沒有公開它。")
+		e.writePublicErrorPage(c, http.StatusNotFound, articleNotFoundMessage)
 		return
 	}
 	value, err := e.articles.GetPublic(c.Request.Context(), id)
 	if errors.Is(err, article.ErrNotFound) {
-		e.writePublicErrorPage(c, http.StatusNotFound, "找不到這篇文章，或作者沒有公開它。")
+		e.writePublicErrorPage(c, http.StatusNotFound, articleNotFoundMessage)
 		return
 	}
 	if err != nil {
@@ -100,6 +100,11 @@ func (e *Env) PublicArticle(c *gin.Context) {
 	data["shareTitle"] = value.Title
 	data["description"] = shown.Excerpt
 	data["article"] = shown
+	// 版本紀錄只是輔助資訊，讀取失敗時仍顯示文章
+	if history, err := e.articles.History(c.Request.Context(), id, ""); err == nil && len(history.Revisions) > 1 {
+		data["changes"] = len(history.Revisions) - 1
+		data["latestNote"] = history.Revisions[len(history.Revisions)-1].Note
+	}
 	c.HTML(http.StatusOK, "publicArticle.html", data)
 }
 

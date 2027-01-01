@@ -11,6 +11,7 @@ require (
 	github.com/go-sql-driver/mysql v1.8.1
 	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/google/wire v0.6.0
+	github.com/sergi/go-diff v1.4.5
 	github.com/utrack/gin-csrf v0.0.0-20190424104817-40fb8d2c8fca
 	github.com/yuin/goldmark v1.8.8
 	golang.org/x/crypto v0.61.0

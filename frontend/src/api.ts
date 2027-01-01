@@ -168,7 +168,7 @@ export function createArticle(input: ArticleInput): Promise<{ article: Article }
   });
 }
 
-export function updateArticle(id: number, input: ArticleInput): Promise<{ article: Article }> {
+export function updateArticle(id: number, input: ArticleInput & { note?: string }): Promise<{ article: Article }> {
   return json<{ article: Article }>(`/api/v1/articles/${id}`, {
     method: "PATCH",
     headers: { "Content-Type": "application/json" },

@@ -23,6 +23,8 @@ type publicRepositoryFake struct {
 	value article.Article
 	err   error
 	index int
+
+	revisions []article.Revision
 }
 
 func (r *publicRepositoryFake) ListPublic(_ context.Context, index, size int) (article.Page, error) {
@@ -30,6 +32,23 @@ func (r *publicRepositoryFake) ListPublic(_ context.Context, index, size int) (a
 	page := r.page
 	page.Index, page.Size = index, size
 	return page, r.err
+}
+
+func (r *publicRepositoryFake) Get(context.Context, int) (article.Article, error) {
+	return r.value, r.err
+}
+
+func (r *publicRepositoryFake) ListRevisions(context.Context, int) ([]article.Revision, error) {
+	return r.revisions, r.err
+}
+
+func (r *publicRepositoryFake) GetRevision(_ context.Context, _, number int) (article.Revision, error) {
+	for _, revision := range r.revisions {
+		if revision.Number == number {
+			return revision, nil
+		}
+	}
+	return article.Revision{}, article.ErrNotFound
 }
 
 func (r *publicRepositoryFake) GetPublic(context.Context, int) (article.Article, error) {
@@ -45,6 +64,7 @@ func visit(repo article.Repository, path string) *httptest.ResponseRecorder {
 	r.Use(sessions.Sessions("mysession", cookie.NewStore([]byte(strings.Repeat("k", 32)))))
 	r.GET("/", env.PublicArticleList)
 	r.GET("/articles/:id", env.PublicArticle)
+	r.GET("/articles/:id/history", env.ArticleHistory)
 	recorder := httptest.NewRecorder()
 	r.ServeHTTP(recorder, httptest.NewRequest(http.MethodGet, path, nil))
 	return recorder

@@ -95,3 +95,145 @@
     display: inline-block;
     font-size: 15px;
 }
+
+.public-history {
+    margin: 32px 0 0;
+    padding-top: 16px;
+    border-top: 1px solid var(--line);
+    color: var(--ink-soft);
+    font-size: 15px;
+}
+
+.public-history a,
+.history-page a {
+    color: var(--green);
+    text-underline-offset: 3px;
+}
+
+/* 版本時間軸 */
+.history-title {
+    margin: 0 0 24px;
+    font-size: 18px;
+    overflow-wrap: anywhere;
+}
+
+.history-slider {
+    margin-bottom: 28px;
+    display: grid;
+    gap: 8px;
+}
+
+.history-slider[hidden] {
+    display: none;
+}
+
+.history-slider label,
+.history-legend,
+.history-compare {
+    color: var(--ink-soft);
+    font-size: 15px;
+}
+
+.history-slider input {
+    width: 100%;
+    min-height: 32px;
+    accent-color: var(--green);
+}
+
+.history-page h2 {
+    margin: 0 0 6px;
+    font-size: 21px;
+}
+
+.history-version {
+    margin-bottom: 40px;
+}
+
+.history-note {
+    margin: 14px 0;
+    font-size: 17px;
+    line-height: 1.7;
+    overflow-wrap: anywhere;
+}
+
+.history-diff {
+    padding: 18px 20px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--paper);
+    overflow-wrap: anywhere;
+}
+
+.history-diff h3 {
+    margin: 0 0 12px;
+    font-size: 19px;
+}
+
+.history-text {
+    font-size: 16px;
+    line-height: 1.85;
+    white-space: pre-wrap;
+}
+
+.history-page ins {
+    color: #1d4b31;
+    background: #dcebdd;
+}
+
+.history-page del {
+    color: #84352e;
+    background: var(--red-soft);
+}
+
+.history-fold {
+    color: var(--ink-faint);
+    font-size: 14px;
+}
+
+.history-remove {
+    margin-top: 16px;
+    color: var(--ink-soft);
+    font-size: 15px;
+}
+
+.history-remove summary {
+    min-height: 32px;
+    cursor: pointer;
+}
+
+.history-remove button {
+    min-height: 42px;
+    padding: 0 16px;
+    border: 1px solid var(--red);
+    border-radius: 7px;
+    color: var(--red);
+    background: var(--paper);
+    cursor: pointer;
+}
+
+.history-timeline {
+    margin: 14px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.history-timeline li {
+    padding: 12px 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    border-top: 1px solid var(--line);
+    color: var(--ink-soft);
+    font-size: 15px;
+}
+
+.history-timeline .selected a {
+    color: var(--ink);
+    font-weight: 700;
+}
+
+.history-timeline p {
+    width: 100%;
+    margin: 0;
+    overflow-wrap: anywhere;
+}
