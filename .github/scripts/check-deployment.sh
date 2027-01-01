@@ -3,8 +3,20 @@
 set -euo pipefail
 [[ ${CI:-} == true ]] || { echo "This script only runs in CI" >&2; exit 1; }
 cd "$(dirname "$0")/../.."
-compose=(docker compose -f deploy/compose.yml)
-trap '"${compose[@]}" logs --tail 50; "${compose[@]}" down -v' EXIT
+# deploy/ 的腳本也會讀取這個設定
+export COMPOSE_FILE="$PWD/deploy/compose.yml:$PWD/.github/compose.ci.yml"
+compose=(docker compose)
+
+finish() {
+	local result=$?
+	if [[ $result -ne 0 ]]; then
+		echo "Programs using ports 80 and 443:"
+		sudo ss -ltnp '( sport = :80 or sport = :443 )' || true
+	fi
+	"${compose[@]}" logs --tail 50
+	"${compose[@]}" down -v
+}
+trap finish EXIT
 
 fail() { echo "FAILED: $*" >&2; exit 1; }
 expect() { [[ $2 == "$3" ]] || fail "$1: got '$2', want '$3'"; echo "ok: $1"; }
@@ -16,6 +28,10 @@ login() { printf '{"userID":"%s","password":"%s"}' "$1" "$2"; }
 deploy/setup.sh localhost
 expect "settings are private" "$(stat -c %a deploy/.env)" 600
 if deploy/setup.sh localhost 2>/dev/null; then fail "setup replaced existing settings"; fi
+# CI 改用 127.0.0.1，所以另外確認正式環境的設定：只有 Caddy 對外開放
+expect "production ports" "$(docker compose -f deploy/compose.yml config --format json |
+	jq -r '[.services | to_entries[] | .key as $name | .value.ports[]? | "\($name) \(.host_ip // "*"):\(.published)/\(.protocol)"] | join(" ")')" \
+	"caddy *:80/tcp caddy *:443/tcp caddy *:443/udp"
 "${compose[@]}" up -d --build --wait --wait-timeout 300
 
 expect "home page" "$(status --retry 10 --retry-delay 1 --retry-all-errors https://localhost/)" 200
