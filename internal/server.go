@@ -44,6 +44,7 @@ func NewServer(config *config.Config, env *controller.Env) *Server {
 	))
 	web.GET("/", env.PublicArticleList)
 	web.GET("/articles/:id", env.PublicArticle)
+	web.GET("/articles/:id/history", env.ArticleHistory)
 	web.GET("/login", env.LoginPage)
 	web.POST("/login", env.Login)
 	web.POST("/logout", env.Logout)
@@ -71,6 +72,7 @@ func NewServer(config *config.Config, env *controller.Env) *Server {
 	protected.POST("/create", env.ArticleCreate)
 	protected.POST("/delete", env.ArticleDelete)
 	protected.POST("/update", env.ArticleEdit)
+	protected.POST("/articles/:id/history/delete", env.ArticleRevisionDelete)
 	return &Server{
 		config: config,
 		engine: r,

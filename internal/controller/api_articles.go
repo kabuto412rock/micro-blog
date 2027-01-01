@@ -76,6 +76,14 @@ type apiArticleInput struct {
 	Public  *bool  `json:"public,omitempty" doc:"Whether visitors can read the article without signing in. When omitted, new articles are not public and existing articles keep their setting."`
 }
 
+// apiArticleUpdate 與 apiArticleInput 欄位相同，另含修改原因。Huma 不會展開未匯出的內嵌結構，所以逐一列出。
+type apiArticleUpdate struct {
+	Title   string `json:"title" minLength:"1" maxLength:"255" doc:"Article title (up to 255 bytes)."`
+	Content string `json:"content" minLength:"1" doc:"Article content in Markdown."`
+	Public  *bool  `json:"public,omitempty" doc:"Whether visitors can read the article without signing in. When omitted, the article keeps its setting."`
+	Note    string `json:"note,omitempty" maxLength:"200" doc:"Why the article changed, shown in its history."`
+}
+
 type apiArticlesPageInput struct {
 	PageIndex int `query:"pageIndex" default:"1" minimum:"1" doc:"Page number, starting at 1."`
 	PageSize  int `query:"pageSize" default:"5" minimum:"1" maximum:"25" doc:"Number of articles per page (1 to 25)."`
@@ -116,7 +124,7 @@ type apiArticleIDInput struct {
 
 type apiUpdateArticleInput struct {
 	ID   int `path:"id" minimum:"1" doc:"Article ID."`
-	Body apiArticleInput
+	Body apiArticleUpdate
 }
 
 type apiPreviewInput struct {
@@ -203,7 +211,7 @@ func (e *Env) RegisterHumaArticles(router *gin.Engine, group *gin.RouterGroup, s
 	})
 
 	huma.Register(api, huma.Operation{OperationID: "updateArticle", Method: http.MethodPatch, Path: "/articles/{id}", Summary: "Update an owned article", Security: security, MaxBodyBytes: maxAPIRequestBody}, func(ctx context.Context, input *apiUpdateArticleInput) (*apiArticleResultOutput, error) {
-		value, err := e.articles.Update(ctx, input.ID, apiSubject(ctx), article.Draft{Title: input.Body.Title, Content: input.Body.Content, Public: input.Body.Public})
+		value, err := e.articles.Update(ctx, input.ID, apiSubject(ctx), article.Draft{Title: input.Body.Title, Content: input.Body.Content, Public: input.Body.Public, Note: input.Body.Note})
 		if err != nil {
 			return nil, articleAPIError(err, "could not update article")
 		}

@@ -10,6 +10,12 @@
         <div class="article-prose">{{.Body}}</div>
     </article>
     {{end}}
+    {{if .changes}}
+    <aside class="public-history">
+        {{with .latestNote}}<p>最近一次修改：{{.}}</p>{{end}}
+        <a href="/articles/{{.article.ID}}/history">這篇文章改過 {{.changes}} 次，看看想法怎麼變化</a>
+    </aside>
+    {{end}}
     <a class="public-back" href="/">← 所有文章</a>
 </main>
 

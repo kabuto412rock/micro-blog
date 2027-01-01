@@ -503,6 +503,33 @@ a.article-visibility {
   text-underline-offset: 3px;
 }
 
+.history-link {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+.note-field {
+  display: grid;
+  gap: 6px;
+}
+
+.note-field label {
+  color: var(--ink-soft);
+  font-size: 13px;
+}
+
+.note-field input {
+  width: 100%;
+  min-height: 42px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  color: var(--ink);
+  background: var(--paper-dim);
+  font-size: 15px;
+}
+
 .visibility-option {
   min-height: 36px;
   display: inline-flex;

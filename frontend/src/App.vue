@@ -31,7 +31,7 @@ const deleteCandidate = ref<Article>();
 const deleteDialog = ref<HTMLDialogElement>();
 const composerOpen = ref(false);
 const draft = reactive({ title: "", content: "", public: true });
-const editDraft = reactive({ title: "", content: "", public: false });
+const editDraft = reactive({ title: "", content: "", public: false, note: "" });
 const totalPages = computed(() => Math.ceil((page.value?.totalCount ?? 0) / pageSize));
 const visiblePages = computed(() => {
   const count = totalPages.value;
@@ -118,6 +118,7 @@ function startEdit(article: Article): void {
   editDraft.title = article.title;
   editDraft.content = article.content;
   editDraft.public = article.public;
+  editDraft.note = "";
   notice.value = "";
   error.value = "";
 }
@@ -127,6 +128,7 @@ function cancelEdit(): void {
   editDraft.title = "";
   editDraft.content = "";
   editDraft.public = false;
+  editDraft.note = "";
 }
 
 async function saveEdit(article: Article): Promise<void> {
@@ -138,7 +140,7 @@ async function saveEdit(article: Article): Promise<void> {
   notice.value = "";
   error.value = "";
   try {
-    await updateArticle(article.article_id, { title, content, public: editDraft.public });
+    await updateArticle(article.article_id, { title, content, public: editDraft.public, note: editDraft.note.trim() });
     cancelEdit();
     const refreshed = await loadPage();
     notice.value = refreshed ? "修改已儲存。" : "修改已儲存，但列表更新失敗；請重新載入。";
@@ -324,6 +326,10 @@ function formatDate(value: string): string {
                     <label class="sr-only" :for="`edit-title-${article.article_id}`">標題</label>
                     <input :id="`edit-title-${article.article_id}`" v-model="editDraft.title" class="title-input" maxlength="255" required />
                     <MarkdownEditor :id="`edit-content-${article.article_id}`" v-model="editDraft.content" />
+                    <div class="note-field">
+                      <label :for="`edit-note-${article.article_id}`">為什麼改變想法？（選填，會顯示在版本紀錄）</label>
+                      <input :id="`edit-note-${article.article_id}`" v-model="editDraft.note" maxlength="200" />
+                    </div>
                     <label class="visibility-option">
                       <input v-model="editDraft.public" type="checkbox" />
                       公開，不用登入也能閱讀
@@ -351,6 +357,8 @@ function formatDate(value: string): string {
                       <span>{{ article.user_name || "已停用的帳號" }}</span>
                     </div>
                     <div v-if="article.user_id === user?.user_id" class="article-actions">
+                      <a class="text-button history-link" :href="`/articles/${article.article_id}/history`">版本</a>
+                      <span class="action-divider" aria-hidden="true">·</span>
                       <button class="text-button" type="button" @click="startEdit(article)">編輯</button>
                       <span class="action-divider" aria-hidden="true">·</span>
                       <button class="text-button text-danger" type="button" @click="askDelete(article)">刪除</button>
