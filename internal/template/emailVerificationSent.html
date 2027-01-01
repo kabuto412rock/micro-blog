@@ -4,6 +4,6 @@
     <p class="auth-intro">如果郵件已寄出，請檢查 {{.email}} 的收件匣，並在 24 小時內開啟驗證連結。</p>
     {{if .mailpit}}<p>本機開發郵件會出現在 <a href="http://localhost:8025">Mailpit 收件匣</a>。</p>{{end}}
     <p>若沒有收到，請回到註冊頁並以相同帳號、電子郵件和密碼重新送出，即可要求重寄。</p>
-    <a class="pure-button" href="/">回登入畫面</a>
+    <a class="pure-button" href="/login">回登入畫面</a>
 </main>
 {{ template "footer.html" .}}

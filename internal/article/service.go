@@ -19,13 +19,17 @@ type Article struct {
 	OwnerID    string
 	Title      string
 	Content    string
+	Public     bool // 未登入的訪客也能閱讀
+	CreateTime time.Time
 	EditTime   time.Time
 	AuthorName string
 }
 
+// Draft 是作者送出的內容。Public 為 nil 時，新文章不公開，既有文章維持原狀。
 type Draft struct {
 	Title   string
 	Content string
+	Public  *bool
 }
 
 type Page struct {
@@ -38,6 +42,8 @@ type Page struct {
 type Repository interface {
 	List(context.Context, int, int) (Page, error)
 	Get(context.Context, int) (Article, error)
+	ListPublic(context.Context, int, int) (Page, error)
+	GetPublic(context.Context, int) (Article, error)
 	Create(context.Context, string, Draft) (Article, error)
 	UpdateOwned(context.Context, int, string, Draft) (Article, bool, error)
 	DeleteOwned(context.Context, int, string) (bool, error)
@@ -63,6 +69,29 @@ func (s *Service) Get(ctx context.Context, id int) (Article, error) {
 		return Article{}, ErrNotFound
 	}
 	return value, err
+}
+
+// ListPublic 依撰寫時間由新到舊列出公開文章。
+func (s *Service) ListPublic(ctx context.Context, index, size int) (Page, error) {
+	if index < 1 || size < 1 || size > 25 {
+		return Page{}, fmt.Errorf("%w: page index must be positive and page size between 1 and 25", ErrInvalid)
+	}
+	return s.repo.ListPublic(ctx, index, size)
+}
+
+// GetPublic 讀取公開文章。未公開的文章視為不存在，避免洩漏它的存在。
+func (s *Service) GetPublic(ctx context.Context, id int) (Article, error) {
+	if id < 1 {
+		return Article{}, ErrNotFound
+	}
+	value, err := s.repo.GetPublic(ctx, id)
+	if err != nil {
+		return Article{}, err
+	}
+	if !value.Public {
+		return Article{}, ErrNotFound
+	}
+	return value, nil
 }
 
 func (s *Service) Create(ctx context.Context, ownerID string, draft Draft) (Article, error) {

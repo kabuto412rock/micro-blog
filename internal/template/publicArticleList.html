@@ -1,0 +1,44 @@
+{{ template "header.html" .}}
+
+<main class="public-page">
+    <h1 class="public-heading">最新文章</h1>
+
+    {{range .articles}}
+    <article class="public-card">
+        <h2><a href="/articles/{{.ID}}">{{.Title}}</a></h2>
+        {{template "publicByline" .}}
+        <p class="public-excerpt">{{.Excerpt}}</p>
+    </article>
+    {{else}}
+    <div class="public-empty">
+        {{if gt .currentPage 1}}
+        <p>這一頁沒有文章。</p>
+        <a href="/">回到最新文章</a>
+        {{else}}
+        <p>還沒有公開的文章。</p>
+        {{end}}
+    </div>
+    {{end}}
+
+    {{if gt (len .pages) 1}}
+    <nav class="public-pagination" aria-label="文章分頁">
+        {{range .pages}}
+        {{if eq . $.currentPage}}
+        <span aria-current="page">{{.}}</span>
+        {{else}}
+        <a href="/?page={{.}}" aria-label="第 {{.}} 頁">{{.}}</a>
+        {{end}}
+        {{end}}
+    </nav>
+    {{end}}
+</main>
+
+{{ template "footer.html" .}}
+
+{{define "publicByline"}}
+<p class="public-byline">
+    <span>{{or .AuthorName "已停用的帳號"}}</span>
+    <span>寫於 <time datetime="{{.Created.Machine}}">{{.Created.Text}}</time></span>
+    {{with .Edited}}<span>更新於 <time datetime="{{.Machine}}">{{.Text}}</time></span>{{end}}
+</p>
+{{end}}

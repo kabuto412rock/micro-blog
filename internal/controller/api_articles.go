@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"html/template"
 	"io"
 	"net/http"
 	"strings"
@@ -50,6 +51,8 @@ type Article struct {
 	UserID    string    `json:"user_id"`
 	Title     string    `json:"title"`
 	Content   string    `json:"content"`
+	Public    bool      `json:"public"`
+	CreatedAt time.Time `json:"created_at"`
 	EditTime  time.Time `json:"edit_time"`
 }
 
@@ -59,13 +62,18 @@ type ArticleResult struct {
 	UserID    string    `json:"user_id"`
 	Title     string    `json:"title"`
 	Content   string    `json:"content"`
+	Public    bool      `json:"public"`
+	CreatedAt time.Time `json:"created_at"`
 	EditTime  time.Time `json:"edit_time"`
 	UserName  string    `json:"user_name"`
+
+	ContentHTML string `json:"content_html" doc:"Content rendered from Markdown, as shown on the public article page. HTML in the source is escaped."`
 }
 
 type apiArticleInput struct {
 	Title   string `json:"title" minLength:"1" maxLength:"255" doc:"Article title (up to 255 bytes)."`
-	Content string `json:"content" minLength:"1" doc:"Article content."`
+	Content string `json:"content" minLength:"1" doc:"Article content in Markdown."`
+	Public  *bool  `json:"public,omitempty" doc:"Whether visitors can read the article without signing in. When omitted, new articles are not public and existing articles keep their setting."`
 }
 
 type apiArticlesPageInput struct {
@@ -109,6 +117,18 @@ type apiArticleIDInput struct {
 type apiUpdateArticleInput struct {
 	ID   int `path:"id" minimum:"1" doc:"Article ID."`
 	Body apiArticleInput
+}
+
+type apiPreviewInput struct {
+	Body struct {
+		Content string `json:"content" doc:"Article content in Markdown."`
+	}
+}
+
+type apiPreviewOutput struct {
+	Body struct {
+		HTML string `json:"html" doc:"Rendered content, as shown on the public article page. HTML in the source is escaped."`
+	}
 }
 
 type apiMeBody struct {
@@ -157,11 +177,21 @@ func (e *Env) RegisterHumaArticles(router *gin.Engine, group *gin.RouterGroup, s
 	})
 
 	huma.Register(api, huma.Operation{OperationID: "createArticle", Method: http.MethodPost, Path: "/articles", Summary: "Create an article", DefaultStatus: http.StatusCreated, Security: security, MaxBodyBytes: maxAPIRequestBody}, func(ctx context.Context, input *struct{ Body apiArticleInput }) (*apiArticleOutput, error) {
-		created, err := e.articles.Create(ctx, apiSubject(ctx), article.Draft{Title: input.Body.Title, Content: input.Body.Content})
+		created, err := e.articles.Create(ctx, apiSubject(ctx), article.Draft{Title: input.Body.Title, Content: input.Body.Content, Public: input.Body.Public})
 		if err != nil {
 			return nil, articleAPIError(err, "could not create article")
 		}
 		return &apiArticleOutput{Body: apiArticleBody{Article: articleModel(created)}}, nil
+	})
+
+	huma.Register(api, huma.Operation{OperationID: "previewArticle", Method: http.MethodPost, Path: "/articles/preview", Summary: "Render Markdown without saving it", Security: security, MaxBodyBytes: maxAPIRequestBody}, func(_ context.Context, input *apiPreviewInput) (*apiPreviewOutput, error) {
+		rendered, err := renderMarkdown(input.Body.Content)
+		if err != nil {
+			return nil, huma.NewError(http.StatusInternalServerError, "could not render article")
+		}
+		output := &apiPreviewOutput{}
+		output.Body.HTML = string(rendered)
+		return output, nil
 	})
 
 	huma.Register(api, huma.Operation{OperationID: "getArticle", Method: http.MethodGet, Path: "/articles/{id}", Summary: "Get an article", Security: security}, func(ctx context.Context, input *apiArticleIDInput) (*apiArticleResultOutput, error) {
@@ -173,7 +203,7 @@ func (e *Env) RegisterHumaArticles(router *gin.Engine, group *gin.RouterGroup, s
 	})
 
 	huma.Register(api, huma.Operation{OperationID: "updateArticle", Method: http.MethodPatch, Path: "/articles/{id}", Summary: "Update an owned article", Security: security, MaxBodyBytes: maxAPIRequestBody}, func(ctx context.Context, input *apiUpdateArticleInput) (*apiArticleResultOutput, error) {
-		value, err := e.articles.Update(ctx, input.ID, apiSubject(ctx), article.Draft{Title: input.Body.Title, Content: input.Body.Content})
+		value, err := e.articles.Update(ctx, input.ID, apiSubject(ctx), article.Draft{Title: input.Body.Title, Content: input.Body.Content, Public: input.Body.Public})
 		if err != nil {
 			return nil, articleAPIError(err, "could not update article")
 		}
@@ -217,11 +247,16 @@ func apiSubject(ctx context.Context) string {
 }
 
 func articleModel(value article.Article) Article {
-	return Article{ArticleID: value.ID, UserID: value.OwnerID, Title: value.Title, Content: value.Content, EditTime: value.EditTime}
+	return Article{ArticleID: value.ID, UserID: value.OwnerID, Title: value.Title, Content: value.Content, Public: value.Public, CreatedAt: value.CreateTime, EditTime: value.EditTime}
 }
 
 func articleResult(value article.Article) ArticleResult {
-	return ArticleResult{ArticleID: value.ID, UserID: value.OwnerID, Title: value.Title, Content: value.Content, EditTime: value.EditTime, UserName: value.AuthorName}
+	rendered, err := renderMarkdown(value.Content)
+	if err != nil {
+		// 無法轉換時仍顯示原文
+		rendered = template.HTML(template.HTMLEscapeString(value.Content))
+	}
+	return ArticleResult{ContentHTML: string(rendered), ArticleID: value.ID, UserID: value.OwnerID, Title: value.Title, Content: value.Content, Public: value.Public, CreatedAt: value.CreateTime, EditTime: value.EditTime, UserName: value.AuthorName}
 }
 
 func articleResults(values []article.Article) []ArticleResult {

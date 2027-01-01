@@ -1,0 +1,97 @@
+/* 公開文章列表與單篇文章頁 */
+.public-page {
+    max-width: 680px;
+    margin: 0 auto;
+}
+
+.public-heading {
+    margin: 0 0 12px;
+    font-size: 27px;
+    font-weight: 600;
+}
+
+.public-card {
+    padding: 24px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+.public-card h2 {
+    margin: 0 0 6px;
+    font-size: 20px;
+    line-height: 1.45;
+    overflow-wrap: anywhere;
+}
+
+.public-card h2 a {
+    text-decoration: none;
+}
+
+.public-card h2 a:hover {
+    color: var(--green);
+}
+
+.public-byline {
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    color: var(--ink-faint);
+    font-size: 14px;
+}
+
+.public-excerpt {
+    margin: 10px 0 0;
+    color: var(--ink-soft);
+    font-size: 16px;
+    line-height: 1.75;
+    overflow-wrap: anywhere;
+}
+
+.public-empty {
+    padding: 48px 0;
+    color: var(--ink-soft);
+}
+
+.public-empty a,
+.public-back {
+    color: var(--green);
+}
+
+.public-pagination {
+    margin-top: 28px;
+    display: flex;
+    gap: 8px;
+}
+
+.public-pagination > * {
+    min-width: 40px;
+    min-height: 40px;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    text-decoration: none;
+}
+
+.public-pagination [aria-current] {
+    border-color: var(--green);
+    color: var(--paper);
+    background: var(--green);
+}
+
+.public-article h1 {
+    margin: 0 0 10px;
+    font-size: clamp(27px, 5vw, 36px);
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.public-article > header {
+    margin-bottom: 32px;
+}
+
+.public-back {
+    margin-top: 48px;
+    display: inline-block;
+    font-size: 15px;
+}

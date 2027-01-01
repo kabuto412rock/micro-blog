@@ -118,7 +118,7 @@ func TestArticleFormsWriteAsSessionUser(t *testing.T) {
 	}{
 		{path: "/create", location: "/list", wantDraft: article.Draft{Title: "Title", Content: "Body"}},
 		{path: "/update?articleID=7", location: "/list", wantID: 7, wantDraft: article.Draft{Title: "Title", Content: "Body"}},
-		{path: "/delete?articleID=7", location: "/", wantID: 7},
+		{path: "/delete?articleID=7", location: "/list", wantID: 7},
 	} {
 		t.Run(test.path, func(t *testing.T) {
 			repo := &articleRepositoryFake{found: true}

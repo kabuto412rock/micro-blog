@@ -5,10 +5,22 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="X-CSRF-TOKEN" content="{{.csrfToken}}">
     <meta name="theme-color" content="#f5f4f0">
+    {{with .description}}
+    <meta name="description" content="{{.}}">
+    <meta property="og:description" content="{{.}}">
+    {{end}}
+    {{with .shareTitle}}
+    <meta property="og:type" content="article">
+    <meta property="og:title" content="{{.}}">
+    {{end}}
     <title>{{if .title}}{{.title}}{{else}}MicroBlog{{end}}</title>
     <link rel="stylesheet" href="https://unpkg.com/purecss@1.0.1/build/pure-min.css" integrity="sha384-oAOxQR6DkCoMliIh8yFnu25d7Eq/PHS21PClpwjOTeU2jRSq11vu66rf90/cZr47" crossorigin="anonymous">
     <link rel="stylesheet" href="/css/theme.css">
     <link rel="stylesheet" href="/css/general.css">
+    {{if .public}}
+    <link rel="stylesheet" href="/css/public.css">
+    <link rel="stylesheet" href="/css/prose.css">
+    {{end}}
 </head>
 <body>
     <header class="topbar">
@@ -19,11 +31,17 @@
         {{if .userID}}
         <nav class="account-nav" aria-label="帳號">
             <span class="account-name">{{.username}}</span>
+            {{if .public}}<a class="account-link" href="/list">文章工作區</a>{{end}}
             <a class="account-link" href="/account/email">電子郵件設定</a>
             <form class="logout-form" method="post" action="/logout">
                 <input type="hidden" name="_csrf" value="{{.csrfToken}}">
                 <button class="logout-link" type="submit">登出</button>
             </form>
+        </nav>
+        {{else if .public}}
+        <nav class="account-nav" aria-label="帳號">
+            <a class="account-link" href="/login">登入</a>
+            <a class="account-link" href="/register">建立帳號</a>
         </nav>
         {{end}}
     </header>

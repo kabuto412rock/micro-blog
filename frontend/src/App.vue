@@ -12,6 +12,7 @@ import {
   type ArticlePage,
   type UserProfile,
 } from "./api";
+import MarkdownEditor from "./MarkdownEditor.vue";
 
 const pageSize = 6;
 const pageIndex = ref(1);
@@ -29,8 +30,8 @@ const editingId = ref<number>();
 const deleteCandidate = ref<Article>();
 const deleteDialog = ref<HTMLDialogElement>();
 const composerOpen = ref(false);
-const draft = reactive({ title: "", content: "" });
-const editDraft = reactive({ title: "", content: "" });
+const draft = reactive({ title: "", content: "", public: true });
+const editDraft = reactive({ title: "", content: "", public: false });
 const totalPages = computed(() => Math.ceil((page.value?.totalCount ?? 0) / pageSize));
 const visiblePages = computed(() => {
   const count = totalPages.value;
@@ -87,6 +88,7 @@ async function goToPage(next: number): Promise<void> {
 function resetComposer(): void {
   draft.title = "";
   draft.content = "";
+  draft.public = true;
   composerOpen.value = false;
 }
 
@@ -99,7 +101,7 @@ async function publish(): Promise<void> {
   notice.value = "";
   error.value = "";
   try {
-    await createArticle({ title, content });
+    await createArticle({ title, content, public: draft.public });
     resetComposer();
     if (pageIndex.value !== 1) pageIndex.value = 1;
     const refreshed = await loadPage();
@@ -115,6 +117,7 @@ function startEdit(article: Article): void {
   editingId.value = article.article_id;
   editDraft.title = article.title;
   editDraft.content = article.content;
+  editDraft.public = article.public;
   notice.value = "";
   error.value = "";
 }
@@ -123,6 +126,7 @@ function cancelEdit(): void {
   editingId.value = undefined;
   editDraft.title = "";
   editDraft.content = "";
+  editDraft.public = false;
 }
 
 async function saveEdit(article: Article): Promise<void> {
@@ -134,7 +138,7 @@ async function saveEdit(article: Article): Promise<void> {
   notice.value = "";
   error.value = "";
   try {
-    await updateArticle(article.article_id, { title, content });
+    await updateArticle(article.article_id, { title, content, public: editDraft.public });
     cancelEdit();
     const refreshed = await loadPage();
     notice.value = refreshed ? "修改已儲存。" : "修改已儲存，但列表更新失敗；請重新載入。";
@@ -203,11 +207,12 @@ function formatDate(value: string): string {
 <template>
   <div class="app-shell">
     <header class="topbar">
-      <a class="brand" href="/list" aria-label="MicroBlog 首頁">
+      <a class="brand" href="/list" aria-label="MicroBlog 文章工作區">
         <span class="brand-mark" aria-hidden="true">M</span>
         <span>microblog</span>
       </a>
       <nav class="account-nav" aria-label="帳號">
+        <a class="account-link" href="/">公開首頁</a>
         <span v-if="user" class="account-name">{{ user.user_name }}</span>
         <a class="account-link" href="/account/email">電子郵件設定</a>
         <form ref="logoutForm" class="logout-form" method="post" action="/logout" @submit.prevent="logout">
@@ -258,16 +263,12 @@ function formatDate(value: string): string {
                 placeholder="給這篇文章一個標題"
                 required
               />
-              <label class="sr-only" for="new-content">內容</label>
-              <textarea
-                id="new-content"
-                v-model="draft.content"
-                rows="5"
-                placeholder="今天想記下什麼？"
-                required
-              ></textarea>
+              <MarkdownEditor id="new-content" v-model="draft.content" placeholder="今天想記下什麼？可以使用 Markdown。" />
               <div class="form-footer">
-                <span>內容只有你可以編輯或刪除。</span>
+                <label class="visibility-option">
+                  <input v-model="draft.public" type="checkbox" />
+                  公開，不用登入也能閱讀
+                </label>
                 <div class="form-actions">
                   <button class="button button-quiet" type="button" @click="resetComposer">取消</button>
                   <button class="button button-primary" type="submit" :disabled="saving || !draft.title.trim() || !draft.content.trim()">
@@ -322,8 +323,11 @@ function formatDate(value: string): string {
                     </div>
                     <label class="sr-only" :for="`edit-title-${article.article_id}`">標題</label>
                     <input :id="`edit-title-${article.article_id}`" v-model="editDraft.title" class="title-input" maxlength="255" required />
-                    <label class="sr-only" :for="`edit-content-${article.article_id}`">內容</label>
-                    <textarea :id="`edit-content-${article.article_id}`" v-model="editDraft.content" rows="7" required></textarea>
+                    <MarkdownEditor :id="`edit-content-${article.article_id}`" v-model="editDraft.content" />
+                    <label class="visibility-option">
+                      <input v-model="editDraft.public" type="checkbox" />
+                      公開，不用登入也能閱讀
+                    </label>
                     <div class="form-actions edit-actions">
                       <button class="button button-quiet" type="button" @click="cancelEdit">取消</button>
                       <button class="button button-primary" type="submit" :disabled="saving || !editDraft.title.trim() || !editDraft.content.trim()">
@@ -335,9 +339,12 @@ function formatDate(value: string): string {
                 <template v-else>
                   <div class="card-topline">
                     <time class="article-date" :datetime="article.edit_time">{{ formatDate(article.edit_time) }}</time>
+                    <a v-if="article.public" class="article-visibility" :href="`/articles/${article.article_id}`">公開閱讀頁</a>
+                    <span v-else class="article-visibility">登入後可見</span>
                   </div>
                   <h3>{{ article.title }}</h3>
-                  <p class="article-content">{{ article.content }}</p>
+                  <!-- 伺服器產生的 HTML，與公開文章頁相同，已將文章裡的標籤轉成文字 -->
+                  <div class="article-prose" v-html="article.content_html"></div>
                   <footer class="card-footer">
                     <div class="author-chip">
                       <span class="avatar" aria-hidden="true">{{ (article.user_name || "?").slice(0, 1) }}</span>

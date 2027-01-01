@@ -20,11 +20,32 @@ func (r *ArticleRepository) List(ctx context.Context, index, size int) (article.
 	if err != nil {
 		return article.Page{}, err
 	}
+	return fromPage(page), nil
+}
+
+func (r *ArticleRepository) ListPublic(ctx context.Context, index, size int) (article.Page, error) {
+	page, err := (&MyDB{DB: r.db.WithContext(ctx)}).ListPublicArticlesByPage(index, size)
+	if err != nil {
+		return article.Page{}, err
+	}
+	return fromPage(page), nil
+}
+
+func fromPage(page *ArticlePage) article.Page {
 	result := article.Page{Articles: make([]article.Article, 0, len(page.Articles)), Index: page.CurrentIndex, Size: page.PageSize, TotalCount: page.TotalCount}
 	for _, value := range page.Articles {
 		result.Articles = append(result.Articles, fromResult(value))
 	}
-	return result, nil
+	return result
+}
+
+// GetPublic 將未公開的文章當成不存在
+func (r *ArticleRepository) GetPublic(ctx context.Context, id int) (article.Article, error) {
+	value, err := r.Get(ctx, id)
+	if err == nil && !value.Public {
+		return article.Article{}, article.ErrNotFound
+	}
+	return value, err
 }
 
 func (r *ArticleRepository) Get(ctx context.Context, id int) (article.Article, error) {
@@ -39,7 +60,7 @@ func (r *ArticleRepository) Get(ctx context.Context, id int) (article.Article, e
 }
 
 func (r *ArticleRepository) Create(ctx context.Context, ownerID string, draft article.Draft) (article.Article, error) {
-	value, err := (&MyDB{DB: r.db.WithContext(ctx)}).CreateArticle(ownerID, draft.Title, draft.Content)
+	value, err := (&MyDB{DB: r.db.WithContext(ctx)}).CreateArticle(ownerID, draft.Title, draft.Content, draft.Public != nil && *draft.Public)
 	if err != nil {
 		return article.Article{}, err
 	}
@@ -48,7 +69,7 @@ func (r *ArticleRepository) Create(ctx context.Context, ownerID string, draft ar
 
 func (r *ArticleRepository) UpdateOwned(ctx context.Context, id int, ownerID string, draft article.Draft) (article.Article, bool, error) {
 	db := &MyDB{DB: r.db.WithContext(ctx)}
-	updated, err := db.UpdateArticleOwned(id, ownerID, draft.Title, draft.Content)
+	updated, err := db.UpdateArticleOwned(id, ownerID, draft.Title, draft.Content, draft.Public)
 	if err != nil || !updated {
 		return article.Article{}, updated, err
 	}
@@ -64,9 +85,9 @@ func (r *ArticleRepository) DeleteOwned(ctx context.Context, id int, ownerID str
 }
 
 func fromModel(value Article) article.Article {
-	return article.Article{ID: value.ArticleID, OwnerID: value.UserID, Title: value.Title, Content: value.Content, EditTime: value.EditTime}
+	return article.Article{ID: value.ArticleID, OwnerID: value.UserID, Title: value.Title, Content: value.Content, Public: value.Public, CreateTime: value.CreatedAt, EditTime: value.EditTime}
 }
 
 func fromResult(value ArticleResult) article.Article {
-	return article.Article{ID: value.ArticleID, OwnerID: value.UserID, Title: value.Title, Content: value.Content, EditTime: value.EditTime, AuthorName: value.UserName}
+	return article.Article{ID: value.ArticleID, OwnerID: value.UserID, Title: value.Title, Content: value.Content, Public: value.Public, CreateTime: value.CreatedAt, EditTime: value.EditTime, AuthorName: value.UserName}
 }

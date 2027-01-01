@@ -17,6 +17,6 @@ func (e *Env) ArticleDelete(c *gin.Context) {
 		writeArticleFormError(c, err)
 		return
 	}
-	c.Redirect(http.StatusFound, "/")
+	c.Redirect(http.StatusFound, "list")
 	c.Abort()
 }

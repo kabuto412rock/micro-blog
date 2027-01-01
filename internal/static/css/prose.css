@@ -1,0 +1,82 @@
+/* Markdown 文章內容的排版，公開文章頁和寫作頁的預覽共用 */
+.article-prose {
+    font-size: 17px;
+    line-height: 1.85;
+    overflow-wrap: anywhere;
+}
+
+.article-prose h1,
+.article-prose h2,
+.article-prose h3,
+.article-prose h4 {
+    margin: 1.8em 0 0.6em;
+    line-height: 1.45;
+}
+
+.article-prose h1 {
+    font-size: 25px;
+}
+
+.article-prose h2 {
+    font-size: 22px;
+}
+
+.article-prose h3,
+.article-prose h4 {
+    font-size: 18px;
+}
+
+.article-prose > :first-child {
+    margin-top: 0;
+}
+
+.article-prose a {
+    color: var(--green);
+    text-underline-offset: 3px;
+}
+
+.article-prose img {
+    max-width: 100%;
+    height: auto;
+}
+
+.article-prose blockquote {
+    margin: 1.4em 0;
+    padding-left: 18px;
+    border-left: 3px solid var(--line);
+    color: var(--ink-soft);
+}
+
+.article-prose code {
+    padding: 2px 5px;
+    border-radius: 4px;
+    background: var(--green-soft);
+    font-size: 0.88em;
+}
+
+.article-prose pre {
+    padding: 16px;
+    overflow-x: auto;
+    border: 1px solid var(--line);
+    border-radius: 7px;
+    background: var(--paper);
+    line-height: 1.6;
+    overflow-wrap: normal;
+}
+
+.article-prose pre code {
+    padding: 0;
+    background: none;
+}
+
+.article-prose table {
+    display: block;
+    overflow-x: auto;
+    border-collapse: collapse;
+}
+
+.article-prose th,
+.article-prose td {
+    padding: 7px 12px;
+    border: 1px solid var(--line);
+}
