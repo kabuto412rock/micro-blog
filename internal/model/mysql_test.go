@@ -89,6 +89,82 @@ func TestMySQLUpgradesArticlesWithoutCreationTime(t *testing.T) {
 	if _, err := repo.GetPublic(context.Background(), 1); !errors.Is(err, article.ErrNotFound) {
 		t.Errorf("GetPublic error = %v, want ErrNotFound", err)
 	}
+	if err := backfillRevisions(db.DB); err != nil { // 每次啟動都會執行，不可重複新增
+		t.Fatal(err)
+	}
+	revisions, err := repo.ListRevisions(context.Background(), 1)
+	if err != nil || len(revisions) != 1 || revisions[0].Number != 1 || revisions[0].Public || !revisions[0].CreateTime.Equal(want) {
+		t.Errorf("upgraded revisions = %+v, %v; want one non-public revision", revisions, err)
+	}
+}
+
+func TestMySQLArticleHistory(t *testing.T) {
+	ctx := context.Background()
+	db := newTestDatabase(t)
+	if err := NewAccountRepository(db).CreatePending(ctx, registration("alice", "alice@example.com", "token")); err != nil {
+		t.Fatal(err)
+	}
+	repo := NewArticleRepository(db)
+	value, err := repo.Create(ctx, "alice", article.Draft{Title: "title", Content: "draft"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	yes := true
+	update := func(draft article.Draft) article.Article {
+		t.Helper()
+		updated, found, err := repo.UpdateOwned(ctx, value.ID, "alice", draft)
+		if err != nil || !found {
+			t.Fatalf("UpdateOwned = %v, %v", found, err)
+		}
+		return updated
+	}
+	before := update(article.Draft{Title: "title", Content: "second"})
+	// 只公開而沒有改內容時，不新增版本，也不更新編輯時間
+	if published := update(article.Draft{Title: "title", Content: "second", Public: &yes}); !published.EditTime.Equal(before.EditTime) {
+		t.Errorf("publishing changed the edit time from %v to %v", before.EditTime, published.EditTime)
+	}
+	update(article.Draft{Title: "Title", Content: "second", Note: "改成大寫"}) // 只差大小寫也是修改
+
+	check := func(want string) {
+		t.Helper()
+		revisions, err := repo.ListRevisions(ctx, value.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := ""
+		for _, revision := range revisions {
+			got += fmt.Sprintf("%d %s %v %q;", revision.Number, revision.Title, revision.Public, revision.Note)
+		}
+		if got != want {
+			t.Errorf("revisions = %s, want %s", got, want)
+		}
+	}
+	check(`1 title false "";2 title true "";3 Title true "改成大寫";`)
+	if revision, err := repo.GetRevision(ctx, value.ID, 1); err != nil || revision.Content != "draft" {
+		t.Errorf("first revision = %+v, %v; want the original content", revision, err)
+	}
+
+	for _, test := range []struct {
+		number int
+		owner  string
+		want   error
+	}{
+		{3, "alice", article.ErrLatestRevision},
+		{2, "mallory", article.ErrNotFound},
+		{9, "alice", article.ErrNotFound},
+		{2, "alice", nil},
+	} {
+		if err := repo.DeleteRevisionOwned(ctx, value.ID, test.number, test.owner); !errors.Is(err, test.want) {
+			t.Errorf("delete %d as %s: error = %v, want %v", test.number, test.owner, err, test.want)
+		}
+	}
+	update(article.Draft{Title: "Title", Content: "third"})
+	check(`1 title false "";3 Title true "改成大寫";4 Title true "";`)
+
+	if found, err := repo.DeleteOwned(ctx, value.ID, "alice"); err != nil || !found {
+		t.Fatalf("DeleteOwned = %v, %v", found, err)
+	}
+	check("")
 }
 
 func TestMySQLArticleVisibilityAndOwnership(t *testing.T) {

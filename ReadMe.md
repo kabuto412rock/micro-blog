@@ -77,6 +77,14 @@ TEST_MYSQL_ADDR=db:3306 TEST_MYSQL_USER=root TEST_MYSQL_PASSWORD="$MYSQL_ROOT_PA
 - 內容支援 GitHub 風格的 Markdown。新增和編輯時可即時預覽，寬螢幕左右並排，手機可切換「編輯」和「預覽」。預覽、工作區的文章列表與公開文章頁使用同一套轉換和樣式。文章裡的 HTML 標籤會顯示成文字，不會執行。
 - 尚未建置前端時使用的舊模板沒有公開選項，新文章都不公開。
 
+## 想法版本史
+
+- 每次修改標題或內容都會留下一個版本。編輯時可以寫下「為什麼改變想法」，只調整公開狀態不會新增版本。
+- `/articles/:id/history` 以時間軸回顧每個版本，並標出和前一版或目前版本的差異。
+- 訪客只看得到公開期間的版本，公開之前的版本只有作者能看。文章取消公開後，所有版本也會隱藏。
+- **修改文章不會移除舊內容。** 若曾公開不該公開的文字，請在該版本選擇「移除這個版本」。刪除文章會一併刪除所有版本。
+- 升級前的文章以當時的內容作為第 1 版，更早的修改沒有紀錄。
+
 ## 註冊與驗證
 
 在網頁註冊新帳號後，開啟 [Mailpit 開發信箱](http://localhost:8025)，從驗證信開啟連結、確認電子郵件，再回到網站登入。連結可使用一次，有效期為 24 小時。使用相同帳號、電子郵件和密碼重新送出註冊，可以補寄驗證信。
@@ -114,7 +122,7 @@ TEST_MYSQL_ADDR=db:3306 TEST_MYSQL_USER=root TEST_MYSQL_PASSWORD="$MYSQL_ROOT_PA
 | `GET /articles/:id` | 取得單篇文章。 |
 | `POST /articles` | 新增文章。JSON 欄位為 `title`、`content`，以及選填的 `public`（預設 `false`）。 |
 | `POST /articles/preview` | 將 JSON 欄位 `content` 的 Markdown 轉成 HTML，不會儲存。 |
-| `PATCH /articles/:id` | 編輯自己的文章。JSON 欄位為 `title`、`content`，以及選填的 `public`（省略時維持原狀）。 |
+| `PATCH /articles/:id` | 編輯自己的文章。JSON 欄位為 `title`、`content`，以及選填的 `public`（省略時維持原狀）和 `note`（修改原因，最多 200 字）。 |
 | `DELETE /articles/:id` | 刪除自己的文章。 |
 
 `POST /login` 和 `GET /token` 回傳 `access_token`、`token_type` 和 `expires_in`。JWT 有效 15 分鐘。網頁將 JWT 留在記憶體，重新載入頁面後會用現有的 session 再取得。

@@ -1,0 +1,71 @@
+{{ template "header.html" .}}
+
+<main class="public-page history-page">
+    <h1 class="public-heading">想法的變化</h1>
+    <p class="history-title">{{if .articlePublic}}<a href="/articles/{{.articleID}}">{{.articleTitle}}</a>{{else}}{{.articleTitle}}{{end}}</p>
+
+    {{if gt .lastPosition 0}}
+    <div class="history-slider" hidden>
+        <label for="historyRange">拖動來回顧每個版本</label>
+        <input id="historyRange" type="range" min="0" max="{{.lastPosition}}" value="{{.position}}" aria-valuetext="第 {{.selected.Number}} 版，{{.selected.Date.Text}}">
+        <output for="historyRange">第 {{.selected.Number}} 版，{{.selected.Date.Text}}</output>
+    </div>
+    {{end}}
+
+    <section class="history-version" aria-labelledby="versionHeading">
+        <h2 id="versionHeading">第 {{.selected.Number}} 版</h2>
+        <p class="public-byline"><time datetime="{{.selected.Date.Machine}}">{{.selected.Date.Text}}</time>{{if .selected.Hidden}}<span>只有你看得到</span>{{end}}</p>
+        {{with .selected.Note}}<p class="history-note">{{.}}</p>{{end}}
+
+        {{if not .selected.Latest}}
+        <p class="history-compare">
+            {{if .withLatest}}<a href="/articles/{{.articleID}}/history?v={{.selected.Number}}">看這一版改了什麼</a>
+            {{else}}<a href="/articles/{{.articleID}}/history?v={{.selected.Number}}&amp;with=latest">和現在的版本比較</a>{{end}}
+        </p>
+        {{end}}
+
+        {{if .compared}}
+        <p class="history-legend">從第 {{.from.Number}} 版到第 {{.to.Number}} 版：<ins>新增的文字</ins>、<del>刪去的文字</del></p>
+        {{else}}
+        <p class="history-legend">這是{{if .owner}}最早{{else}}最早公開{{end}}的版本。</p>
+        {{end}}
+        {{if .unchanged}}<p class="history-legend">這兩個版本的內容相同。</p>{{end}}
+
+        <div class="history-diff">
+            <h3>{{template "diffParts" .titleDiff}}</h3>
+            <div class="history-text">{{template "diffParts" .contentDiff}}</div>
+        </div>
+
+        {{if and .owner (not .selected.Latest)}}
+        <details class="history-remove">
+            <summary>移除這個版本</summary>
+            <form method="post" action="/articles/{{.articleID}}/history/delete">
+                <input type="hidden" name="_csrf" value="{{.csrfToken}}">
+                <input type="hidden" name="number" value="{{.selected.Number}}">
+                <p>移除後無法復原，文章目前的內容不受影響。</p>
+                <button type="submit">確定移除第 {{.selected.Number}} 版</button>
+            </form>
+        </details>
+        {{end}}
+    </section>
+
+    <section aria-labelledby="timelineHeading">
+        <h2 id="timelineHeading">所有版本</h2>
+        <ol class="history-timeline">
+            {{range .entries}}
+            <li{{if .Selected}} class="selected"{{end}}>
+                <a href="/articles/{{$.articleID}}/history?v={{.Number}}" data-label="第 {{.Number}} 版，{{.Date.Text}}"{{if .Selected}} aria-current="true"{{end}}>第 {{.Number}} 版{{if .Latest}}（目前）{{end}}</a>
+                <time datetime="{{.Date.Machine}}">{{.Date.Text}}</time>
+                {{if .Hidden}}<span>只有你看得到</span>{{end}}
+                {{with .Note}}<p>{{.}}</p>{{end}}
+            </li>
+            {{end}}
+        </ol>
+    </section>
+    <a class="public-back" href="/">← 所有文章</a>
+</main>
+<script defer src="/js/articleHistory.js"></script>
+
+{{ template "footer.html" .}}
+
+{{define "diffParts"}}{{range .}}{{if .Folded}}<span class="history-fold">（中間相同的內容已省略）</span>{{else if .Added}}<ins>{{.Added}}</ins>{{else if .Removed}}<del>{{.Removed}}</del>{{else}}{{.Same}}{{end}}{{end}}{{end}}
