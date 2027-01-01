@@ -10,7 +10,7 @@ COPY internal/static/css /src/internal/static/css
 RUN npm run build
 
 # 版本需和 go.mod 的 toolchain 一致，更新時兩邊一起改
-FROM golang:1.26.12-alpine@sha256:4d2cf55d41880773be5cf6ad35fbdd53d3555d44e476a7892594482eac973bbe AS backend
+FROM golang:1.27.5-alpine@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS backend
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
