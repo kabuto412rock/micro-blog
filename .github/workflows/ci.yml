@@ -68,3 +68,14 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run build
+
+  deployment:
+    name: Deployment
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check scripts
+        run: shellcheck deploy/*.sh .github/scripts/*.sh
+      - name: Start and check the production stack
+        run: .github/scripts/check-deployment.sh

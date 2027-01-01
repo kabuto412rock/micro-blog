@@ -15,7 +15,14 @@ const (
 	EnvSessionSecret = "SESSION_SECRET" // Cookie Session 簽章金鑰
 	EnvCSRFSecret    = "CSRF_SECRET"    // CSRF token 的 secret
 	EnvDBPassword    = "MYSQL_PASSWORD" // 資料庫使用者密碼(與 docker-compose 的 MySQL 設定共用)
-	EnvCookieSecure  = "COOKIE_SECURE"  // 設為 true 時 cookie 加上 Secure 屬性(HTTPS 環境使用)
+	// 以下有設定時取代 config.yaml 的值
+	EnvServerHost = "SERVER_HOST" // 監聽的位址，在容器中對外服務時設為 0.0.0.0
+	EnvServerPort = "SERVER_PORT"
+	EnvDBUser     = "MYSQL_USER"
+	EnvDBName     = "MYSQL_DATABASE"
+	EnvDBHost     = "MYSQL_DATABASE_HOST"
+
+	EnvCookieSecure = "COOKIE_SECURE" // 設為 true 時 cookie 加上 Secure 屬性(HTTPS 環境使用)
 	// 可以提供訪客真實 IP 的反向代理，以逗號分隔的 IP 或 CIDR。未設定時只採用直接連線的位址。
 	EnvTrustedProxies = "TRUSTED_PROXIES"
 	// 設為 false 時關閉註冊
@@ -92,6 +99,18 @@ func Load(path string, lookupEnv func(string) (string, bool)) (*Config, error) {
 }
 
 func (cfg *Config) loadEnv(lookupEnv func(string) (string, bool)) error {
+	for name, target := range map[string]*string{
+		EnvServerHost: &cfg.Server.Host,
+		EnvServerPort: &cfg.Server.Port,
+		EnvDBUser:     &cfg.Database.User,
+		EnvDBName:     &cfg.Database.DBName,
+		EnvDBHost:     &cfg.Database.Host,
+	} {
+		if value := envValue(lookupEnv, name, ""); value != "" {
+			*target = value
+		}
+	}
+
 	var err error
 	if cfg.Security.SessionSecret, err = requireSecret(lookupEnv, EnvSessionSecret); err != nil {
 		return err

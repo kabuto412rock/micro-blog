@@ -212,3 +212,20 @@ func TestLoadRegistrationSetting(t *testing.T) {
 		t.Error("invalid value was accepted")
 	}
 }
+
+func TestLoadEnvironmentOverridesYAML(t *testing.T) {
+	env := validEnv()
+	env[EnvServerHost] = "0.0.0.0"
+	env[EnvDBHost] = "database"
+	env[EnvDBName] = "" // 空白視為沒有設定
+	cfg, err := Load(writeYAML(t), envFrom(env))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Server.Host != "0.0.0.0" || cfg.Database.Host != "database" {
+		t.Errorf("hosts = %q, %q; want the environment values", cfg.Server.Host, cfg.Database.Host)
+	}
+	if cfg.Server.Port != "8080" || cfg.Database.User != "dbuser" || cfg.Database.DBName != "UserDB" {
+		t.Errorf("unset values changed: %+v %+v", cfg.Server, cfg.Database)
+	}
+}

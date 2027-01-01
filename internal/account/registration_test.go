@@ -109,3 +109,28 @@ func TestNewServiceRequiresSafeURL(t *testing.T) {
 		}
 	}
 }
+
+func TestCreateVerifiedWorksWhileRegistrationIsClosed(t *testing.T) {
+	store := newMemoryRepository()
+	sender := newMemoryMailer()
+	service, err := NewService(store, sender, Options{BaseURL: "http://localhost:8080", RegistrationClosed: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if err := service.CreateVerified(ctx, "owner", "Owner", "Owner@Example.com", "short"); !errors.Is(err, ErrPasswordTooShort) {
+		t.Errorf("short password: error = %v", err)
+	}
+	if err := service.CreateVerified(ctx, "owner", "Owner", "Owner@Example.com", "long-enough password"); err != nil {
+		t.Fatal(err)
+	}
+	if sender.url != "" {
+		t.Errorf("an email was sent: %s", sender.url)
+	}
+	if _, err := service.Authenticate(ctx, "owner", "long-enough password", "192.0.2.1"); err != nil {
+		t.Errorf("new account cannot log in: %v", err)
+	}
+	if err := service.CreateVerified(ctx, "owner", "Owner", "owner@example.com", "another password"); !errors.Is(err, ErrRegistrationConflict) {
+		t.Errorf("duplicate: error = %v, want ErrRegistrationConflict", err)
+	}
+}

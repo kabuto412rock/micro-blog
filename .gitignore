@@ -13,3 +13,8 @@ bin
 # 本機環境變數(含密碼與金鑰)，請勿加入 git；範本見 .devcontainer/.env.example
 .env
 .devcontainer/.env
+
+# 正式環境的設定與備份(含密碼和個人資料)
+/deploy/.env
+/deploy/.env.*
+/deploy/backups/
