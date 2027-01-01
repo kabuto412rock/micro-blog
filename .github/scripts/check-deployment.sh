@@ -42,6 +42,8 @@ expect "create an article" "$(create before-backup)" 201
 
 backup=$(deploy/backup.sh)
 expect "backups are private" "$(stat -c %a "$backup")" 600
+first=$(deploy/backup.sh) second=$(deploy/backup.sh)
+[[ $first != "$second" && -s $first && -s $second ]] || fail "a backup replaced another one"
 expect "create a later article" "$(create after-backup)" 201
 deploy/restore.sh "$backup" --yes
 page=$(site --retry 10 --retry-delay 1 --retry-all-errors https://localhost/)

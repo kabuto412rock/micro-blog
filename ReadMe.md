@@ -45,7 +45,7 @@
     make dev # 將程式碼編譯成執行檔並執行Server :8080，當程式碼變動則重新編藝並執行
     make build # 單純在bin/編譯成執行檔
     ```
-> 欲修改Server和DB的一般設定，請查看[config.yaml](./config.yaml)，也可以用環境變數 `SERVER_HOST`、`SERVER_PORT`、`MYSQL_DATABASE_HOST`、`MYSQL_DATABASE`、`MYSQL_USER` 取代；密碼與金鑰只從環境變數讀取  
+> 欲修改Server和DB的一般設定，請查看[config.yaml](./config.yaml)；密碼與金鑰只從環境變數讀取  
 > 已改為使用VSCode的 devcontainer容器啟動
 
 Dev Container 已安裝 GitHub CLI。要在容器裡推送或開 pull request，先登入一次；重建容器後需要重新登入。
@@ -57,6 +57,8 @@ gh auth login --hostname github.com --git-protocol https --scopes workflow --web
 ## 部署到正式環境
 
 以 Docker Compose 執行網站、MySQL 和自動申請 HTTPS 憑證的 Caddy，預設關閉註冊。步驟、備份與還原方式見[部署說明](./deploy/README.md)。
+
+`config.yaml` 的設定可以用環境變數 `SERVER_HOST`、`SERVER_PORT`、`MYSQL_DATABASE_HOST`、`MYSQL_DATABASE`、`MYSQL_USER` 取代。
 
 ## 前後端架構
 
