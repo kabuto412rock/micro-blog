@@ -24,7 +24,7 @@ func login(s *Service, userID, password, ip string) error {
 }
 
 func isLimited(err error) bool {
-	var limited *LoginLimitError
+	var limited *RateLimitError
 	return errors.As(err, &limited)
 }
 
@@ -36,7 +36,7 @@ func TestLoginLimitBlocksRepeatedFailuresUntilWindowEnds(t *testing.T) {
 			t.Fatalf("attempt %d: error = %v, want ErrLoginFailed", i+1, err)
 		}
 	}
-	var limited *LoginLimitError
+	var limited *RateLimitError
 	if err := login(service, "alice", "s3cret", "192.0.2.1"); !errors.As(err, &limited) || limited.RetryAfter != loginWindow {
 		t.Fatalf("error = %v, want a limit for %v even with the right password", err, loginWindow)
 	}
@@ -114,14 +114,54 @@ func TestLoginLimitIgnoresStorageErrors(t *testing.T) {
 	}
 }
 
-func TestLoginLimiterBoundsMemory(t *testing.T) {
-	limiter := newLoginLimiter()
-	for i := range loginMaxRecords {
-		if err := limiter.reserve("alice", fmt.Sprintf("source-%d", i), testNow); err != nil {
+func TestRateLimiterBoundsMemory(t *testing.T) {
+	limiter := newRateLimiter()
+	for i := range limiterMaxRecords + 10 {
+		if err := limiter.reserve(testNow, registrationRule(fmt.Sprintf("source-%d", i))); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if got := len(limiter.records); got > loginMaxRecords {
-		t.Errorf("kept %d records, want at most %d", got, loginMaxRecords)
+	if got := len(limiter.records); got > limiterMaxRecords {
+		t.Errorf("kept %d records, want at most %d", got, limiterMaxRecords)
+	}
+}
+
+func TestRegistrationLimitsEachSource(t *testing.T) {
+	mailer := newMemoryMailer()
+	service := newTestService(t, newMemoryRepository(), mailer)
+	register := func(i int, ip string) error {
+		return service.Register(context.Background(), fmt.Sprintf("user-%d", i), "User", fmt.Sprintf("user-%d@example.com", i), "long-enough password", ip)
+	}
+	// 沒有通過檢查的輸入不會寄信，不計入次數
+	for range registrationLimit + 1 {
+		if err := service.Register(context.Background(), "user", "User", "user@example.com", "short", "192.0.2.1"); !errors.Is(err, ErrPasswordTooShort) {
+			t.Fatalf("error = %v, want ErrPasswordTooShort", err)
+		}
+	}
+	for i := range registrationLimit {
+		if err := register(i, "192.0.2.1"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	mailer.url = ""
+	if err := register(100, "192.0.2.1"); !isLimited(err) || mailer.url != "" {
+		t.Errorf("error = %v, mail = %q; want a limit and no mail", err, mailer.url)
+	}
+	if err := register(101, "192.0.2.2"); err != nil {
+		t.Errorf("other source: error = %v, want registration to work", err)
+	}
+	service.now = func() time.Time { return testNow.Add(registrationWindow) }
+	if err := register(102, "192.0.2.1"); err != nil {
+		t.Errorf("after the window: error = %v, want registration to work", err)
+	}
+}
+
+func TestClosedRegistrationRejectsEveryone(t *testing.T) {
+	service, err := NewService(newMemoryRepository(), newMemoryMailer(), Options{BaseURL: "http://localhost:8080", RegistrationClosed: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := service.Register(context.Background(), "alice", "Alice", "alice@example.com", "long-enough password", "192.0.2.1"); !errors.Is(err, ErrRegistrationClosed) {
+		t.Errorf("error = %v, want ErrRegistrationClosed", err)
 	}
 }

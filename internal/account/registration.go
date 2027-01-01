@@ -16,12 +16,21 @@ var (
 )
 
 // Register 建立待驗證的帳號並寄出驗證信。以相同資料重新註冊可以補寄。
-func (s *Service) Register(ctx context.Context, userID, name, rawEmail, password string) error {
+func (s *Service) Register(ctx context.Context, userID, name, rawEmail, password, ip string) error {
+	if s.registrationClosed {
+		return ErrRegistrationClosed
+	}
 	userID = strings.TrimSpace(userID)
 	name = strings.TrimSpace(name)
 	email, ok := normalizeEmail(rawEmail)
 	if !ok || userID == "" || len(userID) > 255 || name == "" || len(name) > 255 || password == "" {
 		return ErrInvalidRegistration
+	}
+	if err := validateNewPassword(password); err != nil {
+		return err
+	}
+	if err := s.attempts.reserve(s.now(), registrationRule(ip)); err != nil {
+		return err
 	}
 	passwordHash, err := HashPassword(password)
 	if err != nil {

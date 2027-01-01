@@ -120,7 +120,9 @@ func TestImplausibleTokensNeverReachTheRepository(t *testing.T) {
 			"binding valid":      func() (bool, error) { return service.EmailBindingTokenValid(ctx, token) },
 			"binding use":        func() (bool, error) { return service.ConfirmEmailBinding(ctx, token) },
 			"reset valid":        func() (bool, error) { return service.PasswordResetTokenValid(ctx, token) },
-			"reset use":          func() (bool, error) { return service.ResetPassword(ctx, token, "new", "new") },
+			"reset use": func() (bool, error) {
+				return service.ResetPassword(ctx, token, "long-enough password", "long-enough password")
+			},
 		} {
 			if ok, err := check(); ok || err != nil {
 				t.Errorf("%s with %d-byte token = %v, %v, want false", name, len(token), ok, err)

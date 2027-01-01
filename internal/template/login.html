@@ -13,7 +13,7 @@
         <button type="submit">登入</button>
     </form>
     <nav class="auth-links" aria-label="帳號操作">
-        <a href="/register">建立帳號</a>
+        {{if not .registrationClosed}}<a href="/register">建立帳號</a>{{end}}
         <a href="/forgot-password">忘記密碼？</a>
     </nav>
 </main>

@@ -120,7 +120,7 @@ func (e *Env) publicPageData(c *gin.Context) gin.H {
 			return data
 		}
 	}
-	return gin.H{"public": true}
+	return gin.H{"public": true, "registrationClosed": e.registrationClosed}
 }
 
 func (e *Env) writePublicErrorPage(c *gin.Context, status int, message string) {

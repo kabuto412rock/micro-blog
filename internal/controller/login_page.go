@@ -7,7 +7,6 @@ import (
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-gonic/gin"
 	"github.com/kabuto412rock/microblog/internal/account"
-	csrf "github.com/utrack/gin-csrf"
 )
 
 // LoginPage 顯示登入表單，已登入的使用者直接前往文章列表
@@ -18,9 +17,7 @@ func (e *Env) LoginPage(c *gin.Context) {
 	// 前往登入頁面
 	userIDString, ok := userID.(string)
 	if !ok || userIDString == "" {
-		c.HTML(200, "login.html", gin.H{
-			"csrfToken": csrf.GetToken(c),
-		})
+		e.renderLogin(c, http.StatusOK, gin.H{})
 		return
 	}
 	currentVersion, err := e.currentAuthVersion(c.Request.Context(), userIDString)
@@ -30,12 +27,12 @@ func (e *Env) LoginPage(c *gin.Context) {
 			return
 		}
 		clearLoginSession(c, session, e.cookieSecure)
-		c.HTML(http.StatusOK, "login.html", gin.H{"csrfToken": csrf.GetToken(c)})
+		e.renderLogin(c, http.StatusOK, gin.H{})
 		return
 	}
 	if sessionAuthVersion(session) != currentVersion {
 		clearLoginSession(c, session, e.cookieSecure)
-		c.HTML(http.StatusOK, "login.html", gin.H{"csrfToken": csrf.GetToken(c)})
+		e.renderLogin(c, http.StatusOK, gin.H{})
 		return
 	}
 	// 已登入，前往文章列表頁面

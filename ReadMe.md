@@ -104,7 +104,15 @@ TEST_MYSQL_ADDR=db:3306 TEST_MYSQL_USER=root TEST_MYSQL_PASSWORD="$MYSQL_ROOT_PA
 - 登入失敗時，登入頁會顯示原因並保留帳號。帳號不存在和密碼錯誤使用相同的訊息。
 - 同一來源 IP 在 15 分鐘內，對同一帳號失敗 5 次或總共失敗 30 次後，需等待才能再試。網頁和 API 共用次數，API 回傳 `429` 和 `Retry-After`。登入成功後，該帳號的失敗次數歸零。
 - 次數存在記憶體，重新啟動後歸零，多個伺服器之間也不共用。
-- 來源 IP 取自直接連線的位址。若部署在反向代理後面，所有訪客會被視為同一個來源，部署前需先處理真實 IP。
+- 來源 IP 預設取自直接連線的位址。部署在反向代理後面時，請將代理的 IP 或網段設為 `TRUSTED_PROXIES`（以逗號分隔），網站才會採用它提供的 `X-Forwarded-For`；否則所有訪客會共用次數。
+
+## 其他安全設定
+
+- 新密碼至少 10 個字。既有帳號仍可用原本的密碼登入。
+- 同一來源 IP 每小時最多註冊 5 次。設定 `REGISTRATION_ENABLED=false` 可以關閉註冊，既有帳號不受影響。
+- 所有回應都有內容安全政策（CSP）等瀏覽器安全標頭。`COOKIE_SECURE=true` 時另外加上 HSTS，要求瀏覽器在 30 天內只用 HTTPS 連線。
+- 請求內容最大 2 MB，過慢或閒置的連線會自動中斷。
+- `go.mod` 的 `toolchain` 指定含安全修正的 Go 版本，`make build` 和 `make dev` 會自動下載。執行 `go run golang.org/x/vuln/cmd/govulncheck@latest ./...` 可以檢查已知漏洞。
 
 ## 綁定信箱與重設密碼
 

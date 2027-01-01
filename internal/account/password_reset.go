@@ -83,6 +83,9 @@ func (s *Service) ResetPassword(ctx context.Context, token, password, confirmati
 	if password == "" || password != confirmation {
 		return false, ErrPasswordResetInput
 	}
+	if err := validateNewPassword(password); err != nil {
+		return false, err
+	}
 	valid, err := s.PasswordResetTokenValid(ctx, token)
 	if err != nil || !valid {
 		return false, err

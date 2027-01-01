@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"net/netip"
 	"os"
 	"strconv"
 	"strings"
@@ -11,18 +12,22 @@ import (
 
 // 從環境變數讀取的機敏設定名稱
 const (
-	EnvSessionSecret  = "SESSION_SECRET" // Cookie Session 簽章金鑰
-	EnvCSRFSecret     = "CSRF_SECRET"    // CSRF token 的 secret
-	EnvDBPassword     = "MYSQL_PASSWORD" // 資料庫使用者密碼(與 docker-compose 的 MySQL 設定共用)
-	EnvCookieSecure   = "COOKIE_SECURE"  // 設為 true 時 cookie 加上 Secure 屬性(HTTPS 環境使用)
-	EnvAppBaseURL     = "APP_BASE_URL"
-	EnvAppEnvironment = "APP_ENV"
-	EnvSMTPHost       = "SMTP_HOST"
-	EnvSMTPPort       = "SMTP_PORT"
-	EnvSMTPUsername   = "SMTP_USERNAME"
-	EnvSMTPPassword   = "SMTP_PASSWORD"
-	EnvSMTPFrom       = "SMTP_FROM"
-	EnvSMTPTLS        = "SMTP_TLS"
+	EnvSessionSecret = "SESSION_SECRET" // Cookie Session 簽章金鑰
+	EnvCSRFSecret    = "CSRF_SECRET"    // CSRF token 的 secret
+	EnvDBPassword    = "MYSQL_PASSWORD" // 資料庫使用者密碼(與 docker-compose 的 MySQL 設定共用)
+	EnvCookieSecure  = "COOKIE_SECURE"  // 設為 true 時 cookie 加上 Secure 屬性(HTTPS 環境使用)
+	// 可以提供訪客真實 IP 的反向代理，以逗號分隔的 IP 或 CIDR。未設定時只採用直接連線的位址。
+	EnvTrustedProxies = "TRUSTED_PROXIES"
+	// 設為 false 時關閉註冊
+	EnvRegistrationEnabled = "REGISTRATION_ENABLED"
+	EnvAppBaseURL          = "APP_BASE_URL"
+	EnvAppEnvironment      = "APP_ENV"
+	EnvSMTPHost            = "SMTP_HOST"
+	EnvSMTPPort            = "SMTP_PORT"
+	EnvSMTPUsername        = "SMTP_USERNAME"
+	EnvSMTPPassword        = "SMTP_PASSWORD"
+	EnvSMTPFrom            = "SMTP_FROM"
+	EnvSMTPTLS             = "SMTP_TLS"
 
 	// MinSecretLength 機敏設定的最小長度(bytes)
 	MinSecretLength = 32
@@ -44,9 +49,11 @@ type Config struct {
 
 	// Security 只從環境變數讀取，不寫在 config.yaml
 	Security struct {
-		SessionSecret string
-		CSRFSecret    string
-		CookieSecure  bool
+		SessionSecret      string
+		CSRFSecret         string
+		TrustedProxies     []string
+		RegistrationClosed bool
+		CookieSecure       bool
 	} `yaml:"-"`
 
 	Email struct {
@@ -103,6 +110,16 @@ func (cfg *Config) loadEnv(lookupEnv func(string) (string, bool)) error {
 		}
 		cfg.Security.CookieSecure = secure
 	}
+	if cfg.Security.TrustedProxies, err = parseTrustedProxies(envValue(lookupEnv, EnvTrustedProxies, "")); err != nil {
+		return err
+	}
+	if v := envValue(lookupEnv, EnvRegistrationEnabled, ""); v != "" {
+		enabled, err := strconv.ParseBool(v)
+		if err != nil {
+			return fmt.Errorf("environment variable %s must be true or false, got %q", EnvRegistrationEnabled, v)
+		}
+		cfg.Security.RegistrationClosed = !enabled
+	}
 	cfg.Email.BaseURL = envValue(lookupEnv, EnvAppBaseURL, "http://localhost:8080")
 	cfg.Email.Environment = envValue(lookupEnv, EnvAppEnvironment, "development")
 	cfg.Email.SMTPHost = envValue(lookupEnv, EnvSMTPHost, "mailpit")
@@ -126,6 +143,30 @@ func (cfg *Config) loadEnv(lookupEnv func(string) (string, bool)) error {
 		return fmt.Errorf("environment variable %s must be true when SMTP authentication is configured or APP_ENV is production", EnvSMTPTLS)
 	}
 	return nil
+}
+
+// parseTrustedProxies 拒絕涵蓋所有位址的網段，否則任何訪客都能偽造自己的 IP
+func parseTrustedProxies(value string) ([]string, error) {
+	var proxies []string
+	for _, item := range strings.Split(value, ",") {
+		item = strings.TrimSpace(item)
+		if item == "" {
+			continue
+		}
+		prefix, err := netip.ParsePrefix(item)
+		if err != nil {
+			address, addressErr := netip.ParseAddr(item)
+			if addressErr != nil {
+				return nil, fmt.Errorf("environment variable %s has an invalid IP or CIDR: %q", EnvTrustedProxies, item)
+			}
+			prefix = netip.PrefixFrom(address, address.BitLen())
+		}
+		if prefix.Bits() == 0 {
+			return nil, fmt.Errorf("environment variable %s must not trust every address: %q", EnvTrustedProxies, item)
+		}
+		proxies = append(proxies, prefix.String())
+	}
+	return proxies, nil
 }
 
 func envValue(lookupEnv func(string) (string, bool), key, fallback string) string {

@@ -4,6 +4,10 @@
 
 <main class="auth-panel">
     <h1>建立帳號</h1>
+    {{if .closed}}
+    <p role="alert">{{.error}}</p>
+    <a href="/login">返回登入</a>
+    {{else}}
     <p class="auth-intro">完成電子郵件驗證後即可登入。</p>
     <form action="/register" method="POST">
         <input type="hidden" name="_csrf" value="{{.csrfToken}}">
@@ -14,13 +18,14 @@
         <input id="username" type="text" name="username" value="{{.username}}" autocomplete="nickname" maxlength="255" required>
         <label for="email">電子郵件</label>
         <input id="email" type="email" name="email" value="{{.email}}" autocomplete="email" maxlength="254" required>
-        <label for="password">密碼</label>
-        <input id="password" type="password" name="password" autocomplete="new-password" required>
+        <label for="password">密碼（至少 10 個字）</label>
+        <input id="password" type="password" name="password" autocomplete="new-password" minlength="10" required>
         <div class="auth-links">
             <button type="submit">註冊</button>
             <a href="/login">返回登入</a>
         </div>
     </form>
+    {{end}}
 </main>
 
 <!-- Embed the footer.html here -->
