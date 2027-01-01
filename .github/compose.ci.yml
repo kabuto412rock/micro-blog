@@ -1,0 +1,9 @@
+# 只在 CI 使用，不影響正式環境。
+# 部分 GitHub 測試機的 outbound-proxy 會占用 127.0.0.2:443，因此無法使用所有位址的 443。
+# 改為只使用 127.0.0.1 就不會衝突：https://github.com/actions/runner-images/issues/15496
+services:
+  caddy:
+    ports: !override
+      - "127.0.0.1:80:80"
+      - "127.0.0.1:443:443"
+      - "127.0.0.1:443:443/udp"
