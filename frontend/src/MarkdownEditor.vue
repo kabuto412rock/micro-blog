@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from "vue";
-import { previewMarkdown } from "./api";
 
-defineProps<{ id: string; placeholder?: string }>();
+// 網站和桌面版共用，轉換 Markdown 的方式由使用的一方提供
+const props = defineProps<{
+  id: string;
+  placeholder?: string;
+  render: (source: string, signal: AbortSignal) => Promise<string>;
+}>();
 const content = defineModel<string>({ required: true });
 
 // 窄螢幕一次只顯示一邊，寬螢幕兩邊並排
@@ -37,7 +41,7 @@ async function update(source: string): Promise<void> {
   const controller = new AbortController();
   pending = controller;
   try {
-    const result = await previewMarkdown(source, controller.signal);
+    const result = await props.render(source, controller.signal);
     if (controller.signal.aborted) return;
     html.value = result;
     failed.value = false;
@@ -61,7 +65,7 @@ async function update(source: string): Promise<void> {
       <section class="editor-preview" aria-label="文章預覽">
         <div class="editor-preview-scroll" tabindex="0">
           <p v-if="failed" class="editor-preview-note" role="status">預覽暫時無法更新，不影響你正在寫的內容。</p>
-          <!-- 伺服器產生的 HTML，與公開文章頁相同，已將文章裡的標籤轉成文字 -->
+          <!-- Go 產生的 HTML，與公開文章頁相同，已將文章裡的標籤轉成文字 -->
           <div v-if="html" class="article-prose" v-html="html"></div>
           <p v-else-if="!failed" class="editor-preview-note">預覽會顯示在這裡。</p>
         </div>

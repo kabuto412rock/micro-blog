@@ -7,6 +7,7 @@ import {
   getArticles,
   getCSRFToken,
   getProfile,
+  previewMarkdown,
   updateArticle,
   type Article,
   type ArticlePage,
@@ -265,7 +266,7 @@ function formatDate(value: string): string {
                 placeholder="給這篇文章一個標題"
                 required
               />
-              <MarkdownEditor id="new-content" v-model="draft.content" placeholder="今天想記下什麼？可以使用 Markdown。" />
+              <MarkdownEditor :render="previewMarkdown" id="new-content" v-model="draft.content" placeholder="今天想記下什麼？可以使用 Markdown。" />
               <div class="form-footer">
                 <label class="visibility-option">
                   <input v-model="draft.public" type="checkbox" />
@@ -325,7 +326,7 @@ function formatDate(value: string): string {
                     </div>
                     <label class="sr-only" :for="`edit-title-${article.article_id}`">標題</label>
                     <input :id="`edit-title-${article.article_id}`" v-model="editDraft.title" class="title-input" maxlength="255" required />
-                    <MarkdownEditor :id="`edit-content-${article.article_id}`" v-model="editDraft.content" />
+                    <MarkdownEditor :render="previewMarkdown" :id="`edit-content-${article.article_id}`" v-model="editDraft.content" />
                     <div class="note-field">
                       <label :for="`edit-note-${article.article_id}`">為什麼改變想法？（選填，會顯示在版本紀錄）</label>
                       <input :id="`edit-note-${article.article_id}`" v-model="editDraft.note" maxlength="200" />
