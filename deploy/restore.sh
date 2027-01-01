@@ -18,9 +18,14 @@ if [[ ${2:-} != --yes ]]; then
 fi
 
 echo "Backing up the current data first:"
-./backup.sh
+previous=$(./backup.sh)
+echo "$previous"
 docker compose stop app
-gzip -dc "$file" | docker compose exec -T db sh -c \
-	'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot "$MYSQL_DATABASE"'
+if ! gzip -dc "$file" | docker compose exec -T db sh -c \
+	'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot "$MYSQL_DATABASE"'; then
+	echo "The restore failed and the site is still stopped. To return to the previous data, run:" >&2
+	echo "  deploy/restore.sh $previous" >&2
+	exit 1
+fi
 docker compose up -d --wait app
 echo "Restored $file"

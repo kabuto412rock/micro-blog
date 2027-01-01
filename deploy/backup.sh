@@ -7,8 +7,9 @@ umask 077
 mkdir -p backups
 file=backups/microblog-$(date -u +%Y%m%dT%H%M%SZ).sql.gz
 trap 'rm -f "$file.partial"' EXIT
+# 不記錄 GTID(交易編號)，否則無法還原到同一個資料庫
 docker compose exec -T db sh -c \
-	'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump -uroot --single-transaction --no-tablespaces "$MYSQL_DATABASE"' |
+	'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump -uroot --single-transaction --no-tablespaces --set-gtid-purged=OFF "$MYSQL_DATABASE"' |
 	gzip >"$file.partial"
 # mysqldump 完成時會在最後一行寫下 Dump completed，用來確認備份完整
 if ! gzip -dc "$file.partial" | tail -n 1 | grep -q 'Dump completed'; then
