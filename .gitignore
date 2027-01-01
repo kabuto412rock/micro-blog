@@ -18,3 +18,10 @@ bin
 /deploy/.env
 /deploy/.env.*
 /deploy/backups/
+
+# 桌面版
+/desktop/build/bin/
+/desktop/frontend/node_modules/
+/desktop/frontend/dist/
+/desktop/frontend/wailsjs/
+/desktop/screenshots/
