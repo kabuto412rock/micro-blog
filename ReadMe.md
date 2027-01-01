@@ -45,6 +45,11 @@
     make dev # 將程式碼編譯成執行檔並執行Server :8080，當程式碼變動則重新編藝並執行
     make build # 單純在bin/編譯成執行檔
     ```
+4. `make dev` 啟動完成後，在電腦的瀏覽器開啟 <http://localhost:8080>。
+
+    網站在容器內執行，由 VS Code 將 8080 轉發到電腦。若瀏覽器顯示 `ERR_CONNECTION_REFUSED`：
+    - 在 VS Code 下方的 **Ports（連接埠）** 分頁確認有 8080。沒有的話，選擇 **Forward a Port（轉送連接埠）** 並輸入 `8080`。
+    - 以 **Forwarded Address（轉送的位址）** 欄顯示的網址為準。電腦的 8080 已被占用時，VS Code 會改用其他連接埠。
 > 欲修改Server和DB的一般設定，請查看[config.yaml](./config.yaml)；密碼與金鑰只從環境變數讀取  
 > 已改為使用VSCode的 devcontainer容器啟動
 
@@ -90,6 +95,13 @@ TEST_MYSQL_ADDR=db:3306 TEST_MYSQL_USER=root TEST_MYSQL_PASSWORD="$MYSQL_ROOT_PA
 - 訪客只看得到公開期間的版本，公開之前的版本只有作者能看。文章取消公開後，所有版本也會隱藏。
 - **修改文章不會移除舊內容。** 若曾公開不該公開的文字，請在該版本選擇「移除這個版本」。刪除文章會一併刪除所有版本。
 - 升級前的文章以當時的內容作為第 1 版，更早的修改沒有紀錄。
+
+### 儲存方式
+
+- 目前的文章存在 MySQL 的 `articles` 表，所有版本存在 `article_revisions` 表，以 `article_id` 和從 1 開始遞增的 `number` 識別。
+- 每個版本都保存**完整的標題和內容**，以及修改說明、是否公開和建立時間，不是只存改動的部分。因此移除其中一個版本不會影響其他版本。
+- 文章和新版本在同一個資料庫交易中寫入，不會只成功一半。
+- 差異不會儲存，開啟歷史頁時才比對。
 
 ## 註冊與驗證
 
