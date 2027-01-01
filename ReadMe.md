@@ -1,5 +1,7 @@
 # MicroBlog
 
+[![CI](https://github.com/kabuto412rock/micro-blog/actions/workflows/ci.yml/badge.svg)](https://github.com/kabuto412rock/micro-blog/actions/workflows/ci.yml)
+
 使用 Go、Gin 與 MySQL 的微型部落格。
 
 ## 功能實現
@@ -58,6 +60,14 @@
 Dev Container 提供 Node.js 24。已有容器可執行 **Dev Containers: Rebuild Container** 加入 Node，也可以在已安裝 Node.js 的 WSL 主機執行 `make frontend`。要開發前端時，先保持 `make dev` 執行，再執行 `npm --prefix frontend run dev`，並開啟 [Vite 文章頁](http://localhost:5173/studio/)。Vite 將 API 與帳號頁請求轉送到 Go。
 
 修改後可在 Dev Container 執行 `go test ./...`，以及 `npm --prefix frontend run build` 檢查前端型別和建置。
+
+`go test ./...` 預設略過需要 MySQL 的測試。在 Dev Container 執行下面的命令可以一併測試。測試會建立自己的暫時資料庫並在結束後刪除，不會使用開發資料。
+
+```bash
+TEST_MYSQL_ADDR=db:3306 TEST_MYSQL_USER=root TEST_MYSQL_PASSWORD="$MYSQL_ROOT_PASSWORD" go test ./...
+```
+
+每個 pull request 和推送到 `master` 的變更，都會由 [GitHub Actions](.github/workflows/ci.yml) 執行格式檢查、`go vet`、含 MySQL 的測試，以及前端建置。
 
 ## 公開文章
 
