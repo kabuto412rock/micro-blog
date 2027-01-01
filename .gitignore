@@ -25,3 +25,4 @@ bin
 /desktop/frontend/dist/
 /desktop/frontend/wailsjs/
 /desktop/screenshots/
+/desktop/frontend/package.json.md5

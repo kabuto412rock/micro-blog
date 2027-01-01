@@ -4,16 +4,20 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { basename, join, resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+
+if (process.env.CI !== "true") throw new Error("This script only runs in CI");
 
 const [exe, screenshots] = process.argv.slice(2).map((path) => resolve(path));
 const port = 9333;
 const env = {
   ...process.env,
   MICROBLOG_DATA_DIR: mkdtempSync(join(tmpdir(), "microblog-")),
-  WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}`,
 };
+// Wails 會清除 WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS，因此改用登錄檔開啟偵錯連接埠
+execFileSync("reg", ["add", "HKCU\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments",
+  "/v", basename(exe), "/t", "REG_SZ", "/d", `--remote-debugging-port=${port}`, "/f"]);
 mkdirSync(screenshots, { recursive: true });
 
 async function until(label, check, seconds = 30) {
