@@ -1,0 +1,12 @@
+{
+  "$schema": "https://wails.io/schemas/config.v2.json",
+  "name": "micro-blog-notes",
+  "outputfilename": "micro-blog-notes",
+  "frontend:install": "npm ci",
+  "frontend:build": "npm run build",
+  "info": {
+    "productName": "microblog 紀錄",
+    "productVersion": "0.1.0",
+    "copyright": "Copyright © 2027 Zongjia Gu"
+  }
+}

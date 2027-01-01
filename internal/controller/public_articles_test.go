@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/kabuto412rock/microblog/internal/markdown"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -159,12 +160,12 @@ func TestMarkdownExcerpt(t *testing.T) {
 		{"一二三四五六七八九十十一", "一二三四五六七八九十…"},
 		{"", ""},
 	} {
-		if got := markdownExcerpt(test.source, 10); got != test.want {
-			t.Errorf("markdownExcerpt(%q) = %q, want %q", test.source, got, test.want)
+		if got := markdown.Excerpt(test.source, 10); got != test.want {
+			t.Errorf("markdown.Excerpt(%q) = %q, want %q", test.source, got, test.want)
 		}
 	}
 	// 在多位元組字元中間截斷時不可產生亂碼
-	if got := markdownExcerpt(strings.Repeat("字", 5000), 2000); strings.ContainsRune(got, '\uFFFD') {
+	if got := markdown.Excerpt(strings.Repeat("字", 5000), 2000); strings.ContainsRune(got, '\uFFFD') {
 		t.Error("excerpt contains a broken character")
 	}
 }
@@ -219,7 +220,7 @@ func TestPreviewMatchesPublicArticle(t *testing.T) {
 
 // CSP 不允許行內樣式，Markdown 轉出的 HTML 也不能使用
 func TestMarkdownDoesNotUseInlineStyles(t *testing.T) {
-	rendered, err := renderMarkdown("| a | b |\n|:-:|--:|\n| 1 | 2 |\n\n- [x] done\n\n~~old~~ https://example.com")
+	rendered, err := markdown.Render("| a | b |\n|:-:|--:|\n| 1 | 2 |\n\n- [x] done\n\n~~old~~ https://example.com")
 	if err != nil {
 		t.Fatal(err)
 	}

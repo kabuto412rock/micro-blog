@@ -79,7 +79,7 @@ air:
 # run air
 .PHONY: dev
 dev: air
-	GOFLAGS="$${GOFLAGS:+$$GOFLAGS }-buildvcs=false" "$(AIR_BIN)" --build.cmd "make build" --build.entrypoint "${BIN_DIR}/${EXECUTABLE}" --build.exclude_dir "assets,tmp,vendor,testdata,frontend,bin"
+	GOFLAGS="$${GOFLAGS:+$$GOFLAGS }-buildvcs=false" "$(AIR_BIN)" --build.cmd "make build" --build.entrypoint "${BIN_DIR}/${EXECUTABLE}" --build.exclude_dir "assets,tmp,vendor,testdata,frontend,desktop,bin"
 
 .PHONY: frontend
 frontend:

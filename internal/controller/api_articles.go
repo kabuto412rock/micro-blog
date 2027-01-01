@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/kabuto412rock/microblog/internal/markdown"
 	"html/template"
 	"io"
 	"net/http"
@@ -193,7 +194,7 @@ func (e *Env) RegisterHumaArticles(router *gin.Engine, group *gin.RouterGroup, s
 	})
 
 	huma.Register(api, huma.Operation{OperationID: "previewArticle", Method: http.MethodPost, Path: "/articles/preview", Summary: "Render Markdown without saving it", Security: security, MaxBodyBytes: maxAPIRequestBody}, func(_ context.Context, input *apiPreviewInput) (*apiPreviewOutput, error) {
-		rendered, err := renderMarkdown(input.Body.Content)
+		rendered, err := markdown.Render(input.Body.Content)
 		if err != nil {
 			return nil, huma.NewError(http.StatusInternalServerError, "could not render article")
 		}
@@ -259,7 +260,7 @@ func articleModel(value article.Article) Article {
 }
 
 func articleResult(value article.Article) ArticleResult {
-	rendered, err := renderMarkdown(value.Content)
+	rendered, err := markdown.Render(value.Content)
 	if err != nil {
 		// 無法轉換時仍顯示原文
 		rendered = template.HTML(template.HTMLEscapeString(value.Content))

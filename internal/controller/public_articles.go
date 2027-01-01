@@ -2,6 +2,7 @@ package controller
 
 import (
 	"errors"
+	"github.com/kabuto412rock/microblog/internal/markdown"
 	"html/template"
 	"net/http"
 	"strconv"
@@ -42,7 +43,7 @@ func newPublicArticle(value article.Article) publicArticle {
 		ID:         value.ID,
 		Title:      value.Title,
 		AuthorName: value.AuthorName,
-		Excerpt:    markdownExcerpt(value.Content, publicExcerptRunes),
+		Excerpt:    markdown.Excerpt(value.Content, publicExcerptRunes),
 		Created:    newPublicDate(value.CreateTime),
 	}
 	if edited := newPublicDate(value.EditTime); edited.Text != result.Created.Text {
@@ -91,7 +92,7 @@ func (e *Env) PublicArticle(c *gin.Context) {
 		return
 	}
 	shown := newPublicArticle(value)
-	if shown.Body, err = renderMarkdown(value.Content); err != nil {
+	if shown.Body, err = markdown.Render(value.Content); err != nil {
 		e.writePublicErrorPage(c, http.StatusInternalServerError, "目前無法顯示這篇文章，請稍後再試。")
 		return
 	}

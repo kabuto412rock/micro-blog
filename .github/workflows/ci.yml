@@ -79,3 +79,43 @@ jobs:
         run: shellcheck deploy/*.sh .github/scripts/*.sh
       - name: Start and check the production stack
         run: .github/scripts/check-deployment.sh
+
+  desktop:
+    name: Desktop
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: desktop/go.mod
+          cache-dependency-path: desktop/go.sum
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: desktop/frontend/package-lock.json
+      - name: Build the screen
+        working-directory: desktop/frontend
+        run: |
+          npm ci
+          npm test
+          npm run build
+      - run: go vet ./...
+      - run: go test ./...
+      - name: Build the program
+        run: make build
+      - name: Use the program
+        run: node ../.github/scripts/check-desktop.mjs build/bin/micro-blog-notes.exe screenshots
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: desktop-windows
+          path: |
+            desktop/build/bin/micro-blog-notes.exe
+            desktop/screenshots
+          if-no-files-found: ignore

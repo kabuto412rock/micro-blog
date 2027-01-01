@@ -73,6 +73,10 @@ gh auth login --hostname github.com --git-protocol https --scopes workflow --web
 
 `config.yaml` 的設定可以用環境變數 `SERVER_HOST`、`SERVER_PORT`、`MYSQL_DATABASE_HOST`、`MYSQL_DATABASE`、`MYSQL_USER` 取代。
 
+## 桌面版
+
+`desktop/` 是 Windows 桌面程式，可以離線記下日常想法，資料只存在自己的電腦。用法見 [`desktop/README.md`](desktop/README.md)。
+
 ## 前後端架構
 
 - `frontend/` 是獨立的 Vue、TypeScript、Vite 前端，文章頁只透過 JSON API 讀寫資料。
