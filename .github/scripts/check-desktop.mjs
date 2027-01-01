@@ -16,8 +16,11 @@ const env = {
   MICROBLOG_DATA_DIR: mkdtempSync(join(tmpdir(), "microblog-")),
 };
 // Wails 會清除 WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS，因此改用登錄檔開啟偵錯連接埠
-execFileSync("reg", ["add", "HKCU\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments",
-  "/v", basename(exe), "/t", "REG_SZ", "/d", `--remote-debugging-port=${port}`, "/f"]);
+// 測試機以系統管理員執行，此時 WebView2 可能只讀取 HKLM
+for (const root of ["HKLM", "HKCU"]) {
+  execFileSync("reg", ["add", `${root}\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments`,
+    "/v", basename(exe), "/t", "REG_SZ", "/d", `--remote-debugging-port=${port}`, "/f"]);
+}
 mkdirSync(screenshots, { recursive: true });
 
 async function until(label, check, seconds = 30) {
@@ -34,11 +37,24 @@ async function until(label, check, seconds = 30) {
   throw new Error(`${label}: timed out (${last})`);
 }
 
+// 連不上畫面時，記下瀏覽器參數和整個桌面
+function describeDesktop() {
+  const script = `
+    Get-CimInstance Win32_Process -Filter "Name='msedgewebview2.exe' OR Name='${basename(exe)}'" | ForEach-Object { $_.CommandLine }
+    Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+    $area = [System.Windows.Forms.SystemInformation]::VirtualScreen
+    $image = New-Object System.Drawing.Bitmap $area.Width, $area.Height
+    [System.Drawing.Graphics]::FromImage($image).CopyFromScreen($area.Location, [System.Drawing.Point]::Empty, $area.Size)
+    $image.Save("${join(screenshots, "desktop.png")}")`;
+  execFileSync("powershell", ["-NoProfile", "-Command", script], { stdio: "inherit" });
+}
+
 async function start() {
   const child = spawn(exe, { env, stdio: "inherit" });
   const exited = new Promise((done) => child.once("exit", done));
   const target = await until("window", async () =>
-    (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((item) => item.type === "page" && item.url.includes("wails")));
+    (await (await fetch(`http://127.0.0.1:${port}/json`)).json()).find((item) => item.type === "page" && item.url.includes("wails")))
+    .catch((error) => { describeDesktop(); child.kill(); throw error; });
   const socket = new WebSocket(target.webSocketDebuggerUrl);
   await new Promise((done, failed) => { socket.onopen = done; socket.onerror = failed; });
   const pending = new Map();
