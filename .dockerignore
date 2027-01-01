@@ -1,0 +1,11 @@
+# 只放入建置需要的檔案，避免把密碼、備份和 git 紀錄帶進映像
+*
+!go.mod
+!go.sum
+!config.yaml
+!cmd
+!internal
+!frontend
+frontend/node_modules
+frontend/dist
+**/.env

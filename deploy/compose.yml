@@ -1,0 +1,96 @@
+# 正式環境。先執行 deploy/setup.sh 建立 deploy/.env，說明見 deploy/README.md。
+name: micro-blog-production
+
+services:
+  caddy:
+    image: caddy:2.11.9-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    restart: unless-stopped
+    # 只有 Caddy 對外開放
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      SITE_ADDRESS: ${SITE_ADDRESS:?Run deploy/setup.sh first}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    networks: [web]
+    depends_on:
+      app:
+        condition: service_healthy
+
+  app:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      APP_ENV: production
+      APP_BASE_URL: https://${SITE_ADDRESS}
+      COOKIE_SECURE: "true"
+      TRUSTED_PROXIES: ${WEB_SUBNET:-172.31.250.0/24}
+      REGISTRATION_ENABLED: ${REGISTRATION_ENABLED:-false}
+      SESSION_SECRET: ${SESSION_SECRET:?Run deploy/setup.sh first}
+      CSRF_SECRET: ${CSRF_SECRET:?Run deploy/setup.sh first}
+      MYSQL_DATABASE_HOST: db
+      MYSQL_DATABASE: microblog
+      MYSQL_USER: microblog
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Run deploy/setup.sh first}
+      # 正式環境寄信一定要使用 TLS
+      SMTP_TLS: "true"
+      SMTP_HOST: ${SMTP_HOST:-localhost}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USERNAME: ${SMTP_USERNAME:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_FROM: ${SMTP_FROM:-no-reply@example.com}
+    networks: [web, data]
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 30s
+
+  db:
+    # 與 .devcontainer/docker-compose.yml 和 CI 使用相同的映像
+    image: mysql@sha256:fc2e8fbc84d4faa389a761fa6033df1b4a40b21b4dc50b69eb5c2a8b0ac8adc3
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?Run deploy/setup.sh first}
+      MYSQL_DATABASE: microblog
+      MYSQL_USER: microblog
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?Run deploy/setup.sh first}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    networks: [data]
+    healthcheck:
+      # 首次初始化時 MySQL 不接受 TCP 連線，用 127.0.0.1 才能確認已經完成
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u$$MYSQL_USER -p$$MYSQL_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+
+networks:
+  web:
+    # 網站只信任這個網段提供的訪客 IP，所以需要固定
+    ipam:
+      config:
+        - subnet: ${WEB_SUBNET:-172.31.250.0/24}
+  # 資料庫所在的網路不能連到外部
+  data:
+    internal: true
+
+volumes:
+  mysql-data:
+  caddy-data:
+  caddy-config:

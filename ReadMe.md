@@ -59,6 +59,12 @@ Dev Container 已安裝 GitHub CLI。要在容器裡推送或開 pull request，
 gh auth login --hostname github.com --git-protocol https --scopes workflow --web && gh auth setup-git
 ```
 
+## 部署到正式環境
+
+以 Docker Compose 執行網站、MySQL 和自動申請 HTTPS 憑證的 Caddy，預設關閉註冊。步驟、備份與還原方式見[部署說明](./deploy/README.md)。
+
+`config.yaml` 的設定可以用環境變數 `SERVER_HOST`、`SERVER_PORT`、`MYSQL_DATABASE_HOST`、`MYSQL_DATABASE`、`MYSQL_USER` 取代。
+
 ## 前後端架構
 
 - `frontend/` 是獨立的 Vue、TypeScript、Vite 前端，文章頁只透過 JSON API 讀寫資料。

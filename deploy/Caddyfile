@@ -1,0 +1,6 @@
+# Caddy 會自動申請並更新 HTTPS 憑證，也會把 HTTP 轉到 HTTPS。
+# 它以實際連線的位址覆寫 X-Forwarded-For，訪客無法偽造。
+{$SITE_ADDRESS} {
+	encode zstd gzip
+	reverse_proxy app:8080
+}
