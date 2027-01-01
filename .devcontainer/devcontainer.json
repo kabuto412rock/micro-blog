@@ -16,8 +16,13 @@
 	},
 	// Configure tool-specific properties.
 	// "customizations": {},
-	// Use 'forwardPorts' to make a list of ports inside the container available locally.
-	// "forwardPorts": [5432],
+	// 網站只監聽容器內的 localhost，由 VS Code 轉發後才能在電腦的瀏覽器開啟
+	"forwardPorts": [8080],
+	"portsAttributes": {
+		"8080": {
+			"label": "MicroBlog"
+		}
+	},
 	// Use 'postCreateCommand' to run commands after the container is created.
 	"postCreateCommand": "go install github.com/google/wire/cmd/wire@latest",
 	"remoteUser": "vscode",
