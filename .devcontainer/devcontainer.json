@@ -7,7 +7,7 @@
 	"features": {
 		"ghcr.io/devcontainers/features/github-cli:1.1.3": {},
 		"ghcr.io/devcontainers/features/node:2.1.2": {
-			"version": "24"
+			"version": "26"
 		},
 		"ghcr.io/kabuto412rock/devcontainer-remote-features/codex-remote:0": {
 			"installCodex": true,
